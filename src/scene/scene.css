@@ -34,6 +34,10 @@ body {
   --wall-low: #3a2a1c;
   --wax-ivory: #efe6cf;
   --wax-shade: #cfc2a2;
+  /* The drips' shaded edge and bead highlight (night-and-graveyard R7.12): mixes of the wax tones, no new hue. */
+  /* Task 22: 45% (was 55%), so drip 2's bead keeps 1.3:1 on the candle's shaded right side, where task 22 moved it. */
+  --wax-drip-edge: color-mix(in srgb, var(--wax-shade) 45%, #a08963);
+  --wax-drip-gloss: color-mix(in srgb, var(--wax-ivory) 50%, #fffaf0);
   --wick: #1b1510;
   --flame-amber-outer: #ff9b2f;
   --flame-amber-mid: #ffc25a;
@@ -176,13 +180,17 @@ body {
 .candle-scene[data-landscape] .drip-1 { --drip-limit: var(--drip-1-landscape); }
 .candle-scene[data-landscape] .drip-2 { --drip-limit: var(--drip-2-landscape); }
 .candle-scene[data-landscape] .drip-3 { --drip-limit: var(--drip-3-landscape); }
-.drip-full { opacity: var(--drip-full); }
-.drip-run { opacity: calc(1 - var(--drip-full)); }
+.drip-full, .ds-full, .dc-full, .dh { opacity: var(--drip-full); }
+.drip-run, .ds-run, .dc-run { opacity: calc(1 - var(--drip-full)); }
+/* Owner correction, 2026-11-28 (night-and-graveyard R7.12): wax tones only. The outline is the shaded edge, the core the wax gradient,
+   a soft shadow in the same edge tone lies on the wax beside it, and the bead carries a small, paler wax highlight. */
+.drip-full, .drip-run { fill: var(--wax-drip-edge); }
+.ds { fill: var(--wax-drip-edge); fill-opacity: 0.7; } /* task 22: 0.7 (was 0.5), for drip 2's bead on the shaded right side */
+.dc { fill: url(#cw-drip-wax); }
+.drip-2 .dc { fill: url(#cw-drip-wax-right); }
+.dh { fill: var(--wax-drip-gloss); }
 .drip-1 { transform: scaleY(clamp(0, calc(var(--drips) - 0), 1)); }
-.drip-2 {
-  fill: url(#cw-drip-wax-right);
-  transform: scaleY(clamp(0, calc(var(--drips) - 1), 1));
-}
+.drip-2 { transform: scaleY(clamp(0, calc(var(--drips) - 1), 1)); }
 .drip-3 { transform: scaleY(clamp(0, calc(var(--drips) - 2), 1)); }
 
 /* --- the flame --- */

@@ -52,7 +52,9 @@ it("room-art budget: actual scene, 12 ghosts, full Place and the ring total at m
  // Owner item 4 (2026-11-27): the spider moves above the night layer and the thread keeps its own group in the setting: one more group, scene 258.
  // Owner correction, 2026-11-28 (tasks 13.2, 13.3): the landscape book shelf group (board, brackets, six books, bands) adds 12 elements: scene 270.
  // Owner correction, 2026-11-28 (task 14.1): the spider's pale edge for the legs is one more path (`spider-edge`): scene 271.
- expect(counts.scene).toBe(271);
+ // Owner correction, 2026-11-28 (night-and-graveyard task 21, R7.12): each drip adds a shadow (full and run), a core (full and run) and a
+ // bead highlight, five elements each: scene 286.
+ expect(counts.scene).toBe(286);
  // night-and-graveyard R2.7: the stand adds its group, shadow, back, plank path and two legs; round 7 the mound's fade (a gradient
  // and its three stops); Batch 2 the sky: 30 star circles become 1 path, 12 state stars, the falling star (2), the moon (4), the sun,
  // the glow band (5), the lamp's glow (4), the beam (7) and 15 grass clumps; owner item D before Batch 3 the sun's gradient (5).

@@ -384,6 +384,8 @@ For any two engine states in the same phase with the same `pauseLeftMs(state, no
 
 For any level in `[0, 1]` and each reference viewport, the spider strip at that level is disjoint from the candle column guard, every zone control rectangle, and every ghost area produced by `planGhosts` for that viewport.
 
+Control rectangles are the controls' own rectangles, without the 6 px ghost padding that `ghostGuards` adds, as R6.9 states (room-furniture task 16, 2026-11-29).
+
 **Validates: Requirements 6.9**
 
 ### Property 4: Ghost placement keeps every recorded minimum with the new furniture

@@ -24,12 +24,21 @@ export function rimNearAt(x: number): number {
   return RIM.cy + RIM.ry * Math.sqrt(1 - k * k);
 }
 
+/**
+ * The trail's half-width as a share of the bead radius. Owner correction, 2026-11-28 (night-and-graveyard R7.12): 0.45, was 0.36, so the
+ * trail is 1.25 times as wide and still clear of the next drip's bead (since task 22, at least 5.9 units of wax between any two drips).
+ */
+export const DRIP_NECK = 0.45;
+/** The shaded edge's width inside each drip's outline, in room units (R7.12): the core is the outline drawn this much smaller. */
+export const DRIP_EDGE = 1.3;
+/** The soft shadow on the wax beside each drip (R7.12): the outline moved this far down and away from the flame's x. */
+export const DRIP_SHADOW = 1.4;
 /** A drip's centre, bead radius, neck and top, with the centre and the bead kept DRIP_INSET in from either side of the body (R7.11). */
 function dripGeometry(x: number, width: number) {
   const lo = BODY_X.x0 + DRIP_INSET, hi = BODY_X.x1 - DRIP_INSET;
   const cx = Math.min(hi, Math.max(lo, x));
   const r = Math.max(0, Math.min(width / 2, cx - lo, hi - cx));
-  const neck = r * 0.36;
+  const neck = r * DRIP_NECK;
   const left = cx - neck, right = cx + neck;
   return { cx, r, left, right, top: Math.min(rimNearAt(left), rimNearAt(right)) };
 }
@@ -40,10 +49,12 @@ export const dripTop = (x: number, width: number): number => dripGeometry(x, wid
  * The outline of one drip: a narrow runnel from the near rim that flares into a rounded bead down the front face (design 5.5, D5, R7.11).
  * The top follows the near half of the rim ellipse. The bead is clamped DRIP_INSET inside the body, with a narrow run above it.
  * Pure geometry, computed once; every point is an `x y` pair, so a test can read the extent.
+ * `inset` (R7.12) draws the same drip that much smaller on every side but the rim, about the same bead centre: the core over the shaded edge.
  */
-export function dripPath(x: number, length: number, width: number, clipped = false): string {
-  const { cx, r, left, right, top } = dripGeometry(x, width);
-  const bottom = top + length;
+export function dripPath(x: number, length: number, width: number, clipped = false, inset = 0): string {
+  const g = dripGeometry(x, width), { cx } = g;
+  const r = Math.max(0, g.r - inset), left = Math.min(cx, g.left + inset), right = Math.max(cx, g.right - inset);
+  const top = g.top, bottom = top + length - inset;
   const bead = bottom - r;
   const flare = bead - r * 1.8;
   const round = r * 0.552;
@@ -87,8 +98,21 @@ export const DRIP_LIMITS: readonly { readonly compact: number; readonly landscap
   const limit = (rim: number) => Number(num(rim - dripTop(x, width) - length - DRIP_CLEARANCE));
   return { compact: limit(888.5 + 2.5 * Math.sqrt(1 - (dx / 62) ** 2)), landscape: limit(862 + 6 * Math.sqrt(1 - (dx / 71) ** 2)) };
 });
-const DRIPS_SVG = DRIPS.map(({ x, length, width }, i) =>
-  `<g class="drip drip-${i + 1}"><path class="drip-full" d="${dripPath(x, length, width)}"/><path class="drip-run" d="${dripPath(x, length, width, true)}"/></g>`).join("\n");
+/**
+ * Each drip (owner correction, 2026-11-28, night-and-graveyard R7.12): a soft shadow on the wax beside it (the outline moved down and away
+ * from the flame's x), the outline in the shaded edge tone, the core drawn DRIP_EDGE smaller in the wax gradient, and a small highlight on
+ * the bead's side toward the flame. Full and run versions as before; the highlight follows the full one.
+ */
+const DRIPS_SVG = DRIPS.map(({ x, length, width }, i) => {
+  const { cx, r } = dripGeometry(x, width), toFlame = Math.sign(RIM.cx - cx) || -1;
+  const bead = dripTop(x, width) + length - r;
+  const shadow = `transform="translate(${num(-toFlame * DRIP_SHADOW)} ${DRIP_SHADOW})"`;
+  const full = dripPath(x, length, width), run = dripPath(x, length, width, true);
+  return `<g class="drip drip-${i + 1}"><path class="ds ds-full" ${shadow} d="${full}"/><path class="ds ds-run" ${shadow} d="${run}"/>` +
+    `<path class="drip-full" d="${full}"/><path class="drip-run" d="${run}"/>` +
+    `<path class="dc dc-full" d="${dripPath(x, length, width, false, DRIP_EDGE)}"/><path class="dc dc-run" d="${dripPath(x, length, width, true, DRIP_EDGE)}"/>` +
+    `<ellipse class="dh" cx="${num(cx + toFlame * r * 0.32)}" cy="${num(bead - r * 0.38)}" rx="${num(r * 0.3)}" ry="${num(r * 0.22)}"/></g>`;
+}).join("\n");
 
 const WINDOW_RECT = `x="${WINDOW.x}" y="${WINDOW.y}" width="${WINDOW.width}" height="${WINDOW.height}"`;
 const ABOVE_FLOOR = `x="${BACKDROP.x0}" y="${BACKDROP.y0}" width="${BACKDROP.x1-BACKDROP.x0}" height="${FLOOR_Y-BACKDROP.y0}"`;
@@ -309,6 +333,16 @@ const settingGroup = () => [
   `</g>`,
 ].join("\n");
 
+/**
+ * The guttering flame's outline (last minute, `flameRagged` 1), used by both the amber and the blue copy. Owner correction, 2026-11-29
+ * (night-and-graveyard task 24): curves only, no straight segments. A leaning flame with two soft tongues: the tall one leans right to
+ * (309, 346), a lower one rises to about (291, 362), with rounded ends and a smooth valley at (300, 374) between them. The base stays at
+ * (300, 460) and the body within x 276.4 to 322.4. It replaced a top of straight segments that read as three sharp spikes.
+ */
+export const RAGGED_FLAME_D =
+  "M309 346 C311 346 313 351 314 357 C317 366 319 374 320 384 C323 410 328 440 300 460 C272 440 272 406 284 384 " +
+  "C288 375 288 364 290 362 C293 359 296 374 300 374 C302 374 303 362 305 354 C306.5 349 307.5 346 309 346 Z";
+
 export const ROOM_SVG = `<svg class="room" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 1000" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
 <defs>
 ${lightDefs}${tintDefs}${dawnGradient("light")}${dawnGradient("tint")}
@@ -362,12 +396,12 @@ ${spiderRig()}
 <g class="flame-amber">
 <path class="teardrop" d="M300 340 C322 380 330 432 300 460 C270 432 278 380 300 340 Z" fill="url(#cw-flame-amber)"/>
 <path class="teardrop core" d="M300 386 C309 406 311 436 300 456 C289 436 291 406 300 386 Z"/>
-<path class="ragged" d="M309 346 L304 360 L314 366 L312 384 C328 414 326 440 300 460 C274 440 272 408 286 384 L286 370 L294 374 Z" fill="url(#cw-flame-amber)"/>
+<path class="ragged" d="${RAGGED_FLAME_D}" fill="url(#cw-flame-amber)"/>
 </g>
 <g class="flame-blue">
 <path class="teardrop" d="M300 340 C322 380 330 432 300 460 C270 432 278 380 300 340 Z" fill="url(#cw-flame-blue)"/>
 <path class="teardrop core" d="M300 386 C309 406 311 436 300 456 C289 436 291 406 300 386 Z"/>
-<path class="ragged" d="M309 346 L304 360 L314 366 L312 384 C328 414 326 440 300 460 C274 440 272 408 286 384 L286 370 L294 374 Z" fill="url(#cw-flame-blue)"/>
+<path class="ragged" d="${RAGGED_FLAME_D}" fill="url(#cw-flame-blue)"/>
 </g>
 </g></g></g>
 <path class="smoke-wisp" d="M300 456 C288 438 314 426 301 408 C290 392 312 380 303 360"/>

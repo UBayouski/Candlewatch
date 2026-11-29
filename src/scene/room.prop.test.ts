@@ -54,7 +54,7 @@ const coordinates = (d: string): [number, number][] => {
 };
 
 it("Feature: night-and-graveyard, Property 7: Drip outlines stay inside the wax with a rounded or clipped end", () => {
-  // Owner correction, 2026-11-28 (R7.11): centres inside the inset range, so the bead can keep 9.6 units from both sides.
+  // Owner correction, 2026-11-28 (R7.11; task 22 made the inset 5 units, was 9.6): centres inside the inset range, so the bead keeps DRIP_INSET from both sides.
   const lo = BODY_X.x0 + DRIP_INSET, hi = BODY_X.x1 - DRIP_INSET;
   const input = fc.record({
     cx: fc.double({ min: lo, max: hi, noNaN: true }),
@@ -66,7 +66,7 @@ it("Feature: night-and-graveyard, Property 7: Drip outlines stay inside the wax 
       const path = dripPath(cx, length, width);
       const pts = coordinates(path);
       const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-      // R7.2 and R7.11: every point, control points and beads included, 15% of the width (9.6 units) in from either side of the body.
+      // R7.2 and R7.11: every point, control points and beads included, DRIP_INSET (5 units since task 22) in from either side of the body.
       expect(Math.min(...xs)).toBeGreaterThanOrEqual(lo - 0.01);
       expect(Math.max(...xs)).toBeLessThanOrEqual(hi + 0.01);
       // R7.11: the top edge starts on the near (front) half of the rim ellipse and returns along it; nothing lies above the rim's centre line.
@@ -99,10 +99,11 @@ it("Feature: night-and-graveyard, Property 7: Drip outlines stay inside the wax 
 });
 
 it("Feature: night-and-graveyard, Property 7: the shipped drips keep their order, lengths and marks", () => {
-  const [left, right, front] = DRIPS;
-  expect(right.length).toBeGreaterThan(left.length);
-  expect(left.length).toBeGreaterThan(front.length);
-  // R7.11: three different centres, every point (beads included) at least 9.6 units in from either side, starting on the near rim.
+  // Task 23 (owner correction, 2026-11-28): the oldest drip is the longest, so lengths fall in order of appearance (78, 62, 50).
+  const [first, second, third] = DRIPS;
+  expect(first.length).toBeGreaterThan(second.length);
+  expect(second.length).toBeGreaterThan(third.length);
+  // R7.11: three different centres, every point (beads included) at least DRIP_INSET (5 units) in from either side, starting on the near rim.
   expect(new Set(DRIPS.map((d) => d.x)).size).toBe(3);
   for (const d of DRIPS) {
     const pts = coordinates(dripPath(d.x, d.length, d.width));

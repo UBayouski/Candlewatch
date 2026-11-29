@@ -6,9 +6,10 @@ import type { Page } from "@playwright/test";
 import { placeControls, stageBox } from "../src/ui/layout";
 import { FIXTURES, hideInterface, openScene, ratio, rgbAt } from "./room-art-fixtures";
 import { MIN, T0, boxOf, maxPixelDistance, paletteColour } from "./scene-fixtures";
+import { DRIP_INSET } from "../src/scene/constants";
 
-// Owner correction, 2026-11-28 (R7.11): at the half and last-quarter pictures every drip hangs from the near half of the rim and keeps 15%
-// of the candle's width (9.6 units) clear of both side edges, so no drip touches a side edge.
+// Owner correction, 2026-11-28 (R7.11, amended by task 22): at the half and last-quarter pictures every drip hangs from the near half of the
+// rim and keeps DRIP_INSET (5 units, about 8% of the candle's width; was 9.6) clear of both side edges, so no drip touches a side edge.
 for (const [name, viewport] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 360, height: 640 }]] as const) {
   test(`R7.11 ${name}: at half and in the last quarter no drip touches a side edge, and each starts on the near rim`, async ({ browser }) => {
     const { scale } = stageBox(viewport.width, viewport.height);
@@ -24,7 +25,7 @@ for (const [name, viewport] of [["desktop", { width: 1280, height: 800 }], ["pho
           };
         });
         expect(read.drips.length, fixture.name).toBeGreaterThanOrEqual(2);
-        const inset = 9.6 * scale;
+        const inset = DRIP_INSET * scale;
         const gaps: number[] = [];
         for (const d of read.drips) {
           gaps.push(d.x - read.body.x, read.body.x + read.body.w - (d.x + d.w));

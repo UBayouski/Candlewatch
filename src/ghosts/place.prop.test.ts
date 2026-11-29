@@ -18,6 +18,12 @@ const viewport = fc.oneof(
   fc.tuple(fc.integer({ min: 360, max: 600 }), fc.integer({ min: 540, max: 900 })),
 );
 const durations = fc.array(fc.nat({ max: 300_000 }), { maxLength: 36 });
+/**
+ * A rounding tolerance in room units (room-furniture task 16), not a lower minimum: the placement is solved so that some areas sit
+ * exactly at a recorded minimum (area to guard 1, area to area 1, book shelf 1, stub shelf 1, Door 13), and floating-point arithmetic on
+ * the viewport's scale can land a hair below it. Used only by those five checks; checks with room to spare keep their exact bound.
+ */
+const ROUNDING_TOLERANCE = 1e-3;
 
 it("Feature: visual-polish, Property 1: placement is deterministic and retained identities stay stable on append", () => {
   fc.assert(fc.property(reference, durations, fc.nat(), ([w, h], spans, next) => {
@@ -60,8 +66,8 @@ it("Feature: visual-polish, Property 2: swept ghost areas stay clear throughout 
       expect(area.y).toBeGreaterThanOrEqual(visible.y);
       expect(area.x + area.w).toBeLessThanOrEqual(visible.x + visible.w);
       expect(area.y + area.h).toBeLessThanOrEqual(visible.y + visible.h);
-      for (const guard of guards) expect(separation(area, guard)).toBeGreaterThanOrEqual(1);
-      for (const other of areas.slice(slot + 1)) expect(separation(area, other)).toBeGreaterThanOrEqual(1);
+      for (const guard of guards) expect(separation(area, guard)).toBeGreaterThanOrEqual(1 - ROUNDING_TOLERANCE);
+      for (const other of areas.slice(slot + 1)) expect(separation(area, other)).toBeGreaterThanOrEqual(1 - ROUNDING_TOLERANCE);
       for (const s of [size, 1]) {
         const at = placeGhost(plan, slot, index + slot, s);
         if (!at) throw new Error("Missing ghost placement");
@@ -143,11 +149,11 @@ it("Feature: room-furniture, Property 4: placement keeps every recorded minimum 
     expect(guards.includes(shelfGuard)).toBe(plan.bookShelf);
     const areas = plan.anchors.map(anchor => ghostArea(anchor, plan.halfWidth, plan.halfHeight));
     for (const [slot, area] of areas.entries()) {
-      if (plan.bookShelf) expect(separation(area, shelfGuard), `${w}x${h} book shelf`).toBeGreaterThanOrEqual(1);
+      if (plan.bookShelf) expect(separation(area, shelfGuard), `${w}x${h} book shelf`).toBeGreaterThanOrEqual(1 - ROUNDING_TOLERANCE);
       for (const g of [STUB_SHELF_COMPACT_GUARD, STUB_SHELF_LANDSCAPE_GUARD].filter(g => guards.includes(g))) {
-        expect(separation(area, g), `${w}x${h} stub shelf`).toBeGreaterThanOrEqual(1);
+        expect(separation(area, g), `${w}x${h} stub shelf`).toBeGreaterThanOrEqual(1 - ROUNDING_TOLERANCE);
       }
-      expect(separation(area, DOOR_RECT), `${w}x${h} Door gap`).toBeGreaterThanOrEqual(13);
+      expect(separation(area, DOOR_RECT), `${w}x${h} Door gap`).toBeGreaterThanOrEqual(13 - ROUNDING_TOLERANCE);
       expect(separation(area, mark), `${w}x${h} overflow mark`).toBeGreaterThan(0);
       const at = placeGhost(plan, slot, slot, 1);
       if (!at) throw new Error("Missing ghost placement");

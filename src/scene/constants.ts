@@ -84,14 +84,22 @@ export const BODY_X = { x0: 268, x1: 332 } as const;
  * face, with every point at least DRIP_INSET (15% of the 64-unit body, 9.6 units) in from either side, so x 277.6 to 322.4. The centres are
  * 301.5, 314.2 and 285 (were 276, 324 and 298, the first two on the side edges): beads 293.5 to 309.5, 306.2 to 322.2 and 278 to 292.
  * The lengths, their order, the widths and the quarter marks are unchanged; the beads sit at different heights so none touches another.
+ * Owner correction, 2026-11-28 (task 22, amends R7.11): 301.5 and 314.2 were 12.7 units apart, closer than a bead is wide, and 285 sat
+ * further off, so the group looked lopsided. The inset is now 5 units (about 8%: x 273 to 327) and the centres are evenly spaced, 17.5 units
+ * apart and symmetric about the centre line x 300: 300 (first), 317.5 (second, right) and 282.5 (third, left). Beads 292 to 308, 309.5 to
+ * 325.5 and 275.5 to 289.5; widths kept. The smallest gap of wax between two drips at any height is pinned in `room.test.ts` (at least 2).
+ * Owner correction, 2026-11-28 (task 23): the oldest drip is the longest: the first (x 300) is 78, the second (x 317.5) 62 and the third
+ * 50. A first drip of 82 did not fit at full length on the phone in the last-quarter capture (a drip at the centre starts lower on the curved
+ * rim), so the owner chose 78, which leaves about 2.75 units of room there. Centres, widths, inset, quarter marks, order of appearance and the
+ * base clip are unchanged.
  */
 export const DRIPS = [
-  { x: 301.5, length: 62, width: 16 },
-  { x: 314.2, length: 82, width: 16 },
-  { x: 285, length: 50, width: 14 },
+  { x: 300, length: 78, width: 16 },
+  { x: 317.5, length: 62, width: 16 },
+  { x: 282.5, length: 50, width: 14 },
 ] as const;
-/** 15% of the candle body's 64-unit width: no drip point lies nearer than this to either side (R7.11). */
-export const DRIP_INSET = 9.6;
+/** About 8% of the candle body's 64-unit width: no drip point lies nearer than this to either side (R7.11 as amended by task 22). */
+export const DRIP_INSET = 5;
 /** 6 CSS px at the 1280 x 800 reference scale of 0.8. */
 export const DRIP_CLEARANCE = 7.5;
 /** Full candle height. The drawn height is `CANDLE_H * waxHeight` (R3.7). */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BODY_X, CANDLE_H, DRIP_INSET, DRIPS, EMBER, RIM, FLOOR_Y, STUB_H, WINDOW } from "./constants";
-import { ROOM_SVG, dripPath, dripTop, rimNearAt } from "./room";
+import { DRIP_EDGE, DRIP_NECK, DRIP_SHADOW, ROOM_SVG, dripPath, dripTop, rimNearAt } from "./room";
 
 /** Attributes of the first element whose class attribute is exactly `className` (or contains it as a token). */
 function element(svg: string, tag: string, className: string): { attrs: Record<string, string>; raw: string } {
@@ -221,7 +221,40 @@ describe("ROOM_SVG: the candle (F6)", () => {
     const head = groupInner(ROOM_SVG, "head");
     for (const n of [1, 2, 3]) expect(head).toContain(`drip-${n}`);
     expect(ROOM_SVG.match(/class="drip drip-\d"/g)).toHaveLength(3);
-    for (const n of [1, 2, 3]) expect(groupInner(ROOM_SVG, `drip-${n}`).match(/<path\b/g)).toHaveLength(2);
+    // Owner correction, 2026-11-28 (night-and-graveyard R7.12): in order, the shadow (full, run), the outline in the shaded edge tone
+    // (`drip-full`, `drip-run`), the core drawn DRIP_EDGE smaller (full, run) and one bead highlight.
+    for (const n of [1, 2, 3]) {
+      const inner = groupInner(ROOM_SVG, `drip-${n}`);
+      expect(inner.match(/<path\b/g)).toHaveLength(6);
+      expect([...inner.matchAll(/class="([^"]+)"/g)].map((m) => m[1])).toEqual(["ds ds-full", "ds ds-run", "drip-full", "drip-run", "dc dc-full", "dc dc-run", "dh"]);
+    }
+  });
+
+  it("R7.12: each drip's shadow, core and highlight keep its marks and positions", () => {
+    for (const [i, d] of DRIPS.entries()) {
+      const inner = groupInner(ROOM_SVG, `drip-${i + 1}`);
+      const ds = [...inner.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]);
+      // The shadow is the outline itself, moved; the outline is unchanged; the core is the same drip DRIP_EDGE smaller.
+      expect(ds).toEqual([dripPath(d.x, d.length, d.width), dripPath(d.x, d.length, d.width, true), dripPath(d.x, d.length, d.width),
+        dripPath(d.x, d.length, d.width, true), dripPath(d.x, d.length, d.width, false, DRIP_EDGE), dripPath(d.x, d.length, d.width, true, DRIP_EDGE)]);
+      const shift = inner.match(/transform="translate\(([-\d.]+) ([-\d.]+)\)"/);
+      expect(Math.abs(Number(shift?.[1]))).toBe(DRIP_SHADOW);
+      expect(Number(shift?.[2])).toBe(DRIP_SHADOW);
+      // Away from the flame's x (300): drip 2 casts right and drip 3 left; drip 1, on the centre line since task 22, casts right.
+      expect(Math.sign(Number(shift?.[1]))).toBe(d.x >= RIM.cx ? 1 : -1);
+      // The core lies inside the outline: every core point is inside the outline's x range, the bead is as wide less 2 x DRIP_EDGE.
+      // Points only: the closing arc's radii and flags (`A32 6 0 0 1`) are dropped first.
+      const xs = (p: string) => [...p.replace(/A[\d.]+ [\d.]+ \d \d \d /g, "A").matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+      const outer = xs(dripPath(d.x, d.length, d.width)), core = xs(dripPath(d.x, d.length, d.width, false, DRIP_EDGE));
+      expect(Math.min(...core) - Math.min(...outer)).toBeCloseTo(DRIP_EDGE, 1);
+      expect(Math.max(...outer) - Math.max(...core)).toBeCloseTo(DRIP_EDGE, 1);
+      // The highlight sits on the bead, inside the core.
+      const dh = inner.match(/<ellipse class="dh" cx="([\d.]+)" cy="([\d.]+)" rx="([\d.]+)" ry="([\d.]+)"/);
+      const [cx, rx] = [Number(dh?.[1]), Number(dh?.[3])];
+      expect(cx - rx).toBeGreaterThan(Math.min(...core));
+      expect(cx + rx).toBeLessThan(Math.max(...core));
+    }
+    expect(DRIP_NECK).toBe(0.45);
   });
 
   it("the drips have different lengths, so each one reads on its own", () => {
@@ -229,20 +262,89 @@ describe("ROOM_SVG: the candle (F6)", () => {
     expect(new Set(lengths).size).toBe(3);
     expect(Math.min(...lengths)).toBeGreaterThanOrEqual(50); // long enough to read at 360 x 640 (scale 0.6)
     expect(Math.max(...lengths)).toBeLessThanOrEqual(120);
-    // The longest drip, on the right, stays above the floor line even on a whole candle.
+    // The longest drip (the first, at the centre, since task 23) stays above the floor line even on a whole candle.
     expect(RIM.cy + RIM.ry + Math.max(...lengths)).toBeLessThan(FLOOR_Y);
   });
 
-  it("every drip runs down the front face, 15% of the width (9.6 units) in from both sides, at three different centres (R7.11)", () => {
-    // Owner correction, 2026-11-28: the drips were at x 276, 324 and 298, the first two flush with the side edges.
-    expect(DRIP_INSET).toBeCloseTo(0.15 * (BODY_X.x1 - BODY_X.x0), 9);
-    expect(DRIPS.map((d) => d.x)).toEqual([301.5, 314.2, 285]);
-    expect(DRIPS.map((d) => [d.length, d.width])).toEqual([[62, 16], [82, 16], [50, 14]]);
+  it("every drip runs down the front face, about 8% of the width (5 units) in from both sides, evenly spaced about x 300 (R7.11, task 22)", () => {
+    // Owner correction, 2026-11-28: the drips were at x 276, 324 and 298 (flush with the side edges), then 301.5, 314.2 and 285 with a
+    // 9.6-unit inset (crowded and lopsided). Task 22: inset 5 units (7.8% of 64) and centres 17.5 apart, symmetric about the centre line.
+    expect(DRIP_INSET).toBe(5);
+    expect(DRIP_INSET / (BODY_X.x1 - BODY_X.x0)).toBeCloseTo(0.08, 2);
+    expect(DRIPS.map((d) => d.x)).toEqual([300, 317.5, 282.5]);
+    expect(DRIPS[0].x).toBe(RIM.cx);
+    expect(DRIPS[1].x - DRIPS[0].x).toBe(DRIPS[0].x - DRIPS[2].x);
+    expect(DRIPS[1].x - DRIPS[0].x).toBeGreaterThanOrEqual(17);
+    expect(DRIPS[1].x - DRIPS[0].x).toBeLessThanOrEqual(18);
+    // Task 23: the oldest drip is the longest (78, 62, 50; 82 did not fit at full length on the phone).
+    expect(DRIPS.map((d) => [d.length, d.width])).toEqual([[78, 16], [62, 16], [50, 14]]);
     for (const d of DRIPS) {
       expect(d.x - d.width / 2).toBeGreaterThanOrEqual(BODY_X.x0 + DRIP_INSET);
       expect(d.x + d.width / 2).toBeLessThanOrEqual(BODY_X.x1 - DRIP_INSET);
     }
-    expect(new Set(DRIPS.map((d) => d.x)).size).toBe(3);
+  });
+
+  // Task 22: at every height, at least 2 units of wax between any two drips, for each drip's full and run outline, and also counting the
+  // shadow drawn beside each drip (R7.12). The outlines are flattened (cubics sampled, the rim arc as its chord) and cut row by row.
+  it("keeps at least 2 units of wax between any two drips at every height (task 22)", () => {
+    type Pt = readonly [number, number];
+    const flatten = (d: string, dx = 0, dy = 0): Pt[] => {
+      const tokens = d.match(/[MLCAZ]|-?\d+(?:\.\d+)?/g) ?? [];
+      const out: Pt[] = [];
+      let i = 0, cmd = "", cur: Pt = [0, 0];
+      const n = () => Number(tokens[i++]);
+      while (i < tokens.length) {
+        const t = tokens[i] ?? "";
+        if (/[MLCAZ]/.test(t)) { cmd = t; i++; if (cmd === "Z") continue; }
+        if (cmd === "M" || cmd === "L") { cur = [n(), n()]; out.push(cur); }
+        else if (cmd === "C") {
+          const [x1, y1, x2, y2, x3, y3] = [n(), n(), n(), n(), n(), n()], [x0, y0] = cur;
+          for (let k = 1; k <= 24; k++) {
+            const s = k / 24, u = 1 - s;
+            out.push([u ** 3 * x0 + 3 * u * u * s * x1 + 3 * u * s * s * x2 + s ** 3 * x3, u ** 3 * y0 + 3 * u * u * s * y1 + 3 * u * s * s * y2 + s ** 3 * y3]);
+          }
+          cur = [x3, y3];
+        } else if (cmd === "A") { i += 5; cur = [n(), n()]; out.push(cur); }
+      }
+      return out.map(([x, y]) => [x + dx, y + dy] as const);
+    };
+    const extentAt = (poly: Pt[], y: number): [number, number] | null => {
+      const xs: number[] = [];
+      for (let k = 0; k < poly.length; k++) {
+        const [ax, ay] = poly[k] ?? [0, 0], [bx, by] = poly[(k + 1) % poly.length] ?? [0, 0];
+        if ((ay <= y && by > y) || (by <= y && ay > y)) xs.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
+      }
+      return xs.length ? [Math.min(...xs), Math.max(...xs)] : null;
+    };
+    const shapes = DRIPS.map((d) => {
+      const sx = (d.x >= RIM.cx ? 1 : -1) * DRIP_SHADOW;
+      return [false, true].map((clipped) => {
+        const path = dripPath(d.x, d.length, d.width, clipped);
+        return { outline: flatten(path), shadow: flatten(path, sx, DRIP_SHADOW) };
+      });
+    });
+    const gapOf = (a: Pt[][], b: Pt[][]) => {
+      let low = Infinity;
+      for (let y = 470; y <= 900; y += 0.1) {
+        for (const pa of a) for (const pb of b) {
+          const ea = extentAt(pa, y), eb = extentAt(pb, y);
+          if (ea && eb) low = Math.min(low, Math.max(ea[0] - eb[1], eb[0] - ea[1]));
+        }
+      }
+      return low;
+    };
+    const gaps: Record<string, number> = {};
+    for (const [i, j] of [[0, 1], [0, 2], [1, 2]] as const) {
+      for (const [fi, fj] of [[0, 0], [0, 1], [1, 0], [1, 1]] as const) {
+        const a = shapes[i]?.[fi], b = shapes[j]?.[fj];
+        if (!a || !b) throw new Error("missing drip shape");
+        const key = `${i + 1}-${j + 1}`;
+        gaps[key] = Math.min(gaps[key] ?? Infinity, gapOf([a.outline], [b.outline]));
+        gaps[`${key} with shadows`] = Math.min(gaps[`${key} with shadows`] ?? Infinity, gapOf([a.outline, a.shadow], [b.outline, b.shadow]));
+      }
+    }
+    console.log("task 22 drip gaps (units)", Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, +v.toFixed(2)])));
+    for (const v of Object.values(gaps)) expect(v).toBeGreaterThanOrEqual(2);
   });
   it("the window filter works in sRGB, so the dark gradient does not band", () => {
     expect(ROOM_SVG).toContain('color-interpolation-filters="sRGB"');
@@ -351,4 +453,83 @@ it("room-art: wall veil and pool mask have their documented order",()=>{
  const mask=ROOM_SVG.match(/<mask id="cw-pool-mask"[^>]*>([\s\S]*?)<\/mask>/)?.[1] ?? "";
  const at=["mask-all","win-light","win-edge","dawn-field dawn-light","pool"].map(c=>mask.indexOf(`class="${c}"`));
  expect(at.every(i=>i>=0)).toBe(true);expect([...at].sort((a,b)=>a-b)).toEqual(at);
+});
+
+// Owner correction, 2026-11-29 (night-and-graveyard task 24): the guttering flame's outline is drawn with curves only.
+describe("the guttering flame's outline (task 24)", () => {
+  const raggedDs = [...ROOM_SVG.matchAll(/<path\b[^>]*\bclass="ragged"[^>]*>/g)].map((m) => /\bd="([^"]*)"/.exec(m[0])?.[1] ?? "");
+  const d = raggedDs[0] ?? "";
+  /** The outline as points: M, C, S, Q and Z only (anything else throws), each curve sampled 40 times. */
+  function outline(path: string): [number, number][] {
+    const tokens = path.match(/[A-Za-z]|-?\d*\.?\d+/g) ?? [];
+    const pts: [number, number][] = [];
+    let i = 0, cmd = "", x = 0, y = 0, start: [number, number] = [0, 0], lastCtrl: [number, number] | null = null;
+    const next = () => Number(tokens[i++]);
+    const cubic = (x1: number, y1: number, x2: number, y2: number, x3: number, y3: number) => {
+      for (let k = 1; k <= 40; k++) {
+        const t = k / 40, u = 1 - t;
+        pts.push([u * u * u * x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3, u * u * u * y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3]);
+      }
+      lastCtrl = [x2, y2]; x = x3; y = y3;
+    };
+    while (i < tokens.length) {
+      if (/[A-Za-z]/.test(tokens[i] ?? "")) cmd = tokens[i++] ?? "";
+      if (cmd === "M") { x = next(); y = next(); start = [x, y]; pts.push([x, y]); cmd = "C"; lastCtrl = null; }
+      else if (cmd === "C") cubic(next(), next(), next(), next(), next(), next());
+      else if (cmd === "S") { const [cx, cy]: [number, number] = lastCtrl ?? [x, y]; cubic(2 * x - cx, 2 * y - cy, next(), next(), next(), next()); }
+      else if (cmd === "Q") { const qx = next(), qy = next(), ex = next(), ey = next(); cubic(x + (2 / 3) * (qx - x), y + (2 / 3) * (qy - y), ex + (2 / 3) * (qx - ex), ey + (2 / 3) * (qy - ey), ex, ey); }
+      else if (cmd === "Z") { pts.push(start); x = start[0]; y = start[1]; cmd = ""; }
+      else throw new Error(`unexpected path command ${cmd} in ${path}`);
+    }
+    return pts;
+  }
+  /** The filled spans of the outline along the horizontal line at `level`, by crossings. */
+  function spans(pts: [number, number][], level: number): [number, number][] {
+    const xs: number[] = [];
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, ay] = pts[k - 1] ?? [0, 0], [bx, by] = pts[k] ?? [0, 0];
+      if ((ay - level) * (by - level) < 0) xs.push(ax + ((level - ay) / (by - ay)) * (bx - ax));
+    }
+    xs.sort((a, b) => a - b);
+    const out: [number, number][] = [];
+    for (let k = 0; k + 1 < xs.length; k += 2) out.push([xs[k] ?? 0, xs[k + 1] ?? 0]);
+    return out;
+  }
+
+  it("has the same d on the amber and the blue copy", () => {
+    expect(raggedDs).toHaveLength(2);
+    expect(raggedDs[1]).toBe(raggedDs[0]);
+  });
+
+  it("has no straight segment: only M, C, S, Q and a closing Z", () => {
+    expect(d).not.toBe("");
+    const commands = d.match(/[A-Za-z]/g) ?? [];
+    expect(commands[0]).toBe("M");
+    expect(commands.filter((c) => !/^[MCSQZ]$/.test(c))).toEqual([]);
+    expect(commands.filter((c) => c === "M")).toHaveLength(1);
+    expect(commands.slice(1, -1).every((c) => /^[CSQ]$/.test(c))).toBe(true);
+  });
+
+  it("keeps its tip, base and width, leans right, and has two tongues at least 5 units wide at half height", () => {
+    const pts = outline(d);
+    const top = pts.reduce((a, b) => (b[1] < a[1] ? b : a));
+    expect(top[1]).toBeCloseTo(346, 6);
+    expect(top[0]).toBeCloseTo(309, 0);
+    expect(pts.some(([x, y]) => x === 300 && y === 460)).toBe(true);
+    expect(Math.max(...pts.map((p) => p[1]))).toBeCloseTo(460, 6);
+    expect(Math.min(...pts.map((p) => p[0]))).toBeGreaterThanOrEqual(272);
+    expect(Math.max(...pts.map((p) => p[0]))).toBeLessThanOrEqual(328);
+    // The tall tongue alone at y 360 (half its height above the valley), the lower one beside it at y 368, then one body below.
+    const tall = spans(pts, 360);
+    expect(tall).toHaveLength(1);
+    expect((tall[0]?.[1] ?? 0) - (tall[0]?.[0] ?? 0)).toBeGreaterThanOrEqual(5);
+    expect(tall[0]?.[0] ?? 0).toBeGreaterThan(300); // the tall tongue is the one on the right
+    const both = spans(pts, 368);
+    expect(both).toHaveLength(2);
+    for (const [a, b] of both) expect(b - a).toBeGreaterThanOrEqual(5);
+    expect(spans(pts, 380)).toHaveLength(1);
+    // The lower tongue's tip is clearly below the tall one's.
+    const lowTip = Math.min(...pts.filter(([x]) => x < 298).map((p) => p[1]));
+    expect(lowTip - top[1]).toBeGreaterThanOrEqual(10);
+  });
 });
