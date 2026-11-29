@@ -172,7 +172,11 @@ export function placeSvg(plan:ViewPlan,doc:Document,sky:SkyInput=NO_SKY):SVGSVGE
  Array.from({length:tiers},(_,i)=>i).forEach((i)=>{
   const y=rowY(i),board=shelfBoard(y,4),x=board.x,w=board.w,g=add(setting,"g",{class:"p-board"});
   rect(g,"b-top",x,board.y,w,board.h,{rx:1.5});rect(g,"b-front",x,y+75,w,6,{rx:1});
-  path(g,"b-grain",`M${x+8} ${y+72} H${n(x+w*.4)} M${n(x+w*.5)} ${y+74} H${x+w-8}`);
+  // Owner correction, 2026-11-28 (R2.20): one continuous faint grain line (it was two segments with a gap), and one path of soft, short
+  // shadows under the day's stubs in place of the flat bar the stubs' own ::after used to draw.
+  path(g,"b-grain",`M${x+8} ${y+72} H${x+w-8}`);
+  const shades=(plan.rows[i]?.stubs??[]).map((_,j)=>`M${114+84*j+37-17} ${y+73}a17 2.5 0 1 0 34 0a17 2.5 0 1 0 -34 0Z`).join("");
+  if(shades)path(g,"b-shade",shades);
   rect(g,"b-iron",x+6,y+81,5,10);rect(g,"b-iron",x+w-11,y+81,5,10);
  });
  rect(content,"p-night",-2200,HORIZON,5000,900-HORIZON,{mask:"url(#cw-place-mask)"});return svg;

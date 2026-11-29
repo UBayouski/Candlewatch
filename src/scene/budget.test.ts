@@ -59,7 +59,8 @@ it("room-art budget: actual scene, 12 ghosts, full Place and the ring total at m
  // Owner correction after deployment, 2026-11-26: 4 grass clumps instead of 15 (-11), and the tower's windows and bands, the lantern's
  // glazing bars and the gallery rail as one path each (+3): 155, so the maximum-content total is 480.
  // Owner correction, 2026-11-28 (task 13.10): the seven-blade clump is two clumps (+1): 156.
- expect(counts.place).toBe(156);
+ // Owner correction, 2026-11-28 (task 20.2): one soft-shadow path per shelf row (3 rows at most): 159.
+ expect(counts.place).toBe(159);
  // The ring: its svg, the glow's filter and blur, the clip path and its hole, the glow and the line.
  expect(counts.ring).toBe(7);
  // The mound layer: its svg, the caps and the night over them (a second copy). Owner correction, 2026-11-28 (task 13.9): the contact line

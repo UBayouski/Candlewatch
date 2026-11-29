@@ -244,16 +244,9 @@
   background: transparent;
 }
 
-/* The shelf under the day's stubs: 5 units past each side, so the stubs of a day stand on one board (D15). */
-#ui .graveyard .stub::after {
-  content: "";
-  position: absolute;
-  left: calc(-5 * var(--u));
-  right: calc(-5 * var(--u));
-  bottom: 0;
-  height: calc(4 * var(--u));
-  background: var(--g-ground);
-}
+/* Owner correction, 2026-11-28 (R2.20): the flat bar that stood under each stub (a 4-unit strip in --g-ground, 5 units past each side, so
+   the strips of a row joined into one bar ending at the last stub) is gone; the board is the drawn one and each stub's soft shadow is in
+   the Place's SVG. Only forced colours, which hide that art, draw a board below. */
 
 #ui .graveyard .stub-wax {
   position: absolute;
@@ -571,8 +564,17 @@
 
   #ui .graveyard .stub-wax,
   #ui .graveyard .stub-wick,
-  #ui .graveyard .stub::after,
   #ui .graveyard .door-shut::after {
+    background: CanvasText;
+  }
+
+  #ui .graveyard .stub::after {
+    content: "";
+    position: absolute;
+    left: calc(-5 * var(--u));
+    right: calc(-5 * var(--u));
+    bottom: 0;
+    height: calc(4 * var(--u));
     background: CanvasText;
   }
 
@@ -665,14 +667,16 @@
    unchanged. The phase it shows does not change. */
 .p-moon { opacity: calc(1 - 0.6 * var(--dawn, 0)); transform-box: view-box; transform-origin: 430px 72px; transform: scaleX(calc(1 - 2 * var(--dawn, 0))); transition: opacity 3s; }
 .pd-0 { stop-color: var(--dawn-cool); stop-opacity: 0; } .pd-1 { stop-color: color-mix(in srgb, var(--sun-disc) 60%, var(--dawn-warm)); stop-opacity: 0.7; } .pd-2 { stop-color: color-mix(in srgb, var(--sun-disc) 80%, var(--dawn-warm)); stop-opacity: 0.8; }
-/* R4.5: the falling star, 1.5 s, ending at the newest state star with a brief flash. */
-.p-fall { fill: none; stroke: var(--sky-star); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.12 2; stroke-dashoffset: 0.12; animation: fall-streak 1.5s ease-in forwards; }
-.p-fall-head { fill: var(--sky-star); opacity: 0; animation: fall-head 1.5s ease-in forwards; }
-@keyframes fall-streak { 85% { opacity: 1; } 100% { stroke-dashoffset: -0.88; opacity: 0; } }
-/* R4.14: the newest state star waits dim for the falling star's 1.5 s, flashes (brighter, 1.5 times larger) for 400 ms and settles to its resting look. */
-.p-state-star.p-arrive { transform-box: fill-box; transform-origin: 50% 50%; animation: star-arrive 1.9s linear both; }
-@keyframes star-arrive { 0%, 78.9% { opacity: 0.15; transform: scale(1); } 84.2% { opacity: 1; fill: #fff; transform: scale(1.6); } 100% { opacity: 1; fill: var(--sky-star); transform: scale(1); } }
-@keyframes fall-head { 0%, 80% { opacity: 0; } 90% { opacity: 0.9; } 100% { opacity: 0; } }
+/* R4.5, R4.15 (owner correction, 2026-11-28): the falling star ends at the newest state star; contact is at 1.5 s. The streak's head travels (ease-in) to the star's centre by 1.5 s of 1.75 s
+   (85.714%) at full opacity, and only then fades over 250 ms; the head's glow at the star starts at contact. */
+.p-fall { fill: none; stroke: var(--sky-star); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.12 2; stroke-dashoffset: 0.12; animation: fall-streak 1.75s linear forwards; }
+.p-fall-head { fill: var(--sky-star); opacity: 0; animation: fall-head 1.75s linear forwards; }
+@keyframes fall-streak { 0% { stroke-dashoffset: 0.12; opacity: 1; animation-timing-function: ease-in; } 85.714% { stroke-dashoffset: -0.88; opacity: 1; animation-timing-function: linear; } 100% { stroke-dashoffset: -0.88; opacity: 0; } }
+/* R4.14: the newest state star waits dim until 10 ms after the contact (1.51 s of 1.91 s), flashes (brighter, 1.6 times larger) for
+   400 ms and settles to its resting look. */
+.p-state-star.p-arrive { transform-box: fill-box; transform-origin: 50% 50%; animation: star-arrive 1.91s linear both; }
+@keyframes star-arrive { 0%, 79.058% { opacity: 0.15; transform: scale(1); } 84.293% { opacity: 1; fill: #fff; transform: scale(1.6); } 100% { opacity: 1; fill: var(--sky-star); transform: scale(1); } }
+@keyframes fall-head { 0%, 85.714% { opacity: 0; } 91.429% { opacity: 0.9; } 100% { opacity: 0; } }
 /* R12.5, R3.8, R6.4: the still version: the beam at one angle (straight down), the clumps under it leaning and lit, no fades. */
 @media (prefers-reduced-motion: reduce) {
   .p-beam, .p-grass, .p-fall, .p-fall-head, .p-arrive { animation: none !important; }
@@ -688,6 +692,6 @@
 .mf-0 { stop-color: var(--set-mound); } .mf-1 { stop-color: var(--set-mound); stop-opacity: 0; }
 .p-tuft { stroke: var(--set-blade); stroke-width: 2; stroke-linecap: round; fill: none; }
 .p-side { fill: var(--set-stone-side); } .p-shadow { fill: var(--set-shadow); fill-opacity: 0.28; }
-.s-back { fill: var(--set-board-front); fill-opacity: 0.55; } .s-planks { fill: var(--set-board-top); stroke: var(--set-board-grain); stroke-width: 2; } .s-leg { fill: var(--set-board-front); } .s-shadow { fill: var(--set-shadow); fill-opacity: 0.6; }
-.b-top { fill: var(--set-board-top); } .b-front { fill: var(--set-board-front); } .b-grain { stroke: var(--set-board-grain); stroke-width: 1; fill: none; } .b-iron { fill: var(--set-iron); }
+.s-back { fill: var(--set-earth-a); fill-opacity: 1; } .s-planks { fill: var(--set-board-top); stroke: var(--set-board-grain); stroke-width: 2; } .s-leg { fill: var(--set-board-front); } .s-shadow { fill: var(--set-shadow); fill-opacity: 0.6; }
+.b-top { fill: var(--set-board-top); } .b-front { fill: var(--set-board-front); } .b-grain { stroke: var(--set-board-grain); stroke-width: 1; stroke-opacity: 0.5; fill: none; } .b-shade { fill: var(--set-shadow); fill-opacity: 0.4; } .b-iron { fill: var(--set-iron); }
 .p-night { fill: var(--room-night, #05070d); }

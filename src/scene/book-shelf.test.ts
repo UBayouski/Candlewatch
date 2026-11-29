@@ -1,15 +1,19 @@
 // The book shelf and the cobweb (room-furniture R5, D3): sizes, lean, stance on the board, tokens, still setting, forced colours, both compositions.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DOOR_RECT, KEEP_CLEAR_COLUMN_UNITS, KEEP_CLEAR_WINDOW_UNITS, LANDSCAPE_COLUMN_GUARD } from "../ui/layout";
-import { BOOK_SHELF, BOOK_SHELF_WIDE, COBWEB, LANDSCAPE_WINDOW, SHELF, SPIDER, SPINES } from "./constants";
+import { BOOK_SHELF_LANDSCAPE_GUARD, DOOR_RECT, KEEP_CLEAR_COLUMN_UNITS, KEEP_CLEAR_WINDOW_UNITS, LANDSCAPE_COLUMN_GUARD } from "../ui/layout";
+import { BOOK_SHELF, BOOK_SHELF_WIDE, BOOK_SHELF_WIDE_DRAWN, BOOK_SHELF_WIDE_SCALE, COBWEB, LANDSCAPE_WINDOW, SHELF, SPIDER, SPINES } from "./constants";
 import { bookCorners, cobwebPaths, ROOM_SVG, wideBookCorners } from "./room";
 
 type Pt = readonly [number, number];
 type R = { x: number; y: number; w: number; h: number };
 const CSS = readFileSync(new URL("./scene.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const RECT: R = { x: BOOK_SHELF.x, y: BOOK_SHELF.y, w: BOOK_SHELF.w, h: BOOK_SHELF.h };
-const LAND: R = { x: BOOK_SHELF_WIDE.x, y: BOOK_SHELF_WIDE.y, w: BOOK_SHELF_WIDE.w, h: BOOK_SHELF_WIDE.h };
+// Task 15 (owner correction, 2026-11-28): the landscape shelf is drawn 1.3 times larger about its bottom-left corner (444, 577).
+const K = BOOK_SHELF_WIDE_SCALE;
+const LAND: R = { x: BOOK_SHELF_WIDE_DRAWN.x, y: BOOK_SHELF_WIDE_DRAWN.y, w: BOOK_SHELF_WIDE_DRAWN.w, h: BOOK_SHELF_WIDE_DRAWN.h };
+const CORNER: Pt = [BOOK_SHELF_WIDE.x, BOOK_SHELF_WIDE.y + BOOK_SHELF_WIDE.h];
+const grow = (p: Pt): Pt => [CORNER[0] + (p[0] - CORNER[0]) * K, CORNER[1] + (p[1] - CORNER[1]) * K];
 const get = <T>(list: readonly T[], i: number): T => {
   const v = list[i];
   if (v === undefined) throw new RangeError(`no item ${i}`);
@@ -24,7 +28,7 @@ const within = (inner: R, outer: R): boolean => inner.x >= outer.x - 1e-6 && inn
 const nums = (d: string): number[] => (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
 const attr = (cls: string): string => new RegExp(`class="${cls}" d="([^"]+)"`).exec(ROOM_SVG)?.[1] ?? "";
 const group = (cls: string): string => {
-  const start = ROOM_SVG.indexOf(`<g class="${cls}">`), end = ROOM_SVG.indexOf("</g>", start);
+  const start = ROOM_SVG.search(new RegExp(`<g class="${cls}"[ >]`)), end = ROOM_SVG.indexOf("</g>", start);
   return start < 0 ? "" : ROOM_SVG.slice(start, end + 4);
 };
 const rules = (sel: string): string => CSS.split("}").filter((r) => (r.split("{")[0] ?? "").includes(sel)).join("}");
@@ -66,22 +70,28 @@ describe("book sizes and spine bands (R5.3, R5.13)", () => {
     }
     expect(new Set(BOOK_SHELF.books.map((b) => b.colour)).size, "five different colours").toBe(5);
   });
-  it("has five upright books and one lying flat in the landscape shelf, none taller than 60", () => {
+  it("has five upright books and one lying flat in the landscape shelf, none taller than 60 before the 1.3 scale, 78 drawn", () => {
     const books = BOOK_SHELF_WIDE.books, up = books.filter((b) => !isFlat(b)), flat = books.filter(isFlat);
     expect(up).toHaveLength(5);
     expect(flat).toHaveLength(1);
     expect(Math.max(...books.map((b) => b.h))).toBeLessThanOrEqual(MAX_BOOK);
+    expect(K, "the scale factor (task 15)").toBe(1.3);
+    expect(Math.max(...books.map((b) => b.h)) * K, "the tallest drawn book").toBeCloseTo(78, 6);
+    const drawnTop = Math.min(...BOOK_SHELF_WIDE.books.flatMap((_, i) => wideBookCorners(i).map(grow)).map((p) => p[1]));
+    expect(drawnTop, "the tallest book's top is the shelf's top").toBeCloseTo(LAND.y, 6);
     expect(new Set(up.map((b) => b.h)).size, "different heights").toBe(5);
     expect(new Set(up.map((b) => b.w)).size, "different widths").toBe(5);
     expect(Math.max(...up.map((b) => b.h)) - Math.min(...up.map((b) => b.h))).toBeGreaterThanOrEqual(18);
     for (const f of flat) expect(f.w).toBeGreaterThan(f.h * 2);
     expect(new Set(books.map((b) => b.colour)).size, "colours of five tokens at least").toBeGreaterThanOrEqual(5);
   });
-  it("scales the board and brackets with the books: the board is at most 104 wide, the brackets at most 10 high, the front 8", () => {
+  it("scales the board and brackets with the books: unscaled the board is 104 wide, the brackets 10 high, the front 8; drawn 1.3 times that", () => {
     expect(BOOK_SHELF_WIDE.boardW).toBeLessThanOrEqual(104);
     expect(BOOK_SHELF_WIDE.bracketH).toBeLessThanOrEqual(10);
     expect(BOOK_SHELF_WIDE.frontH).toBeLessThanOrEqual(8);
-    expect(LAND.h, "the whole shelf is no taller than 81").toBeLessThanOrEqual(81);
+    expect(LAND.h, "the whole shelf is 81 times 1.3 high").toBeCloseTo(105.3, 6);
+    expect(LAND.w, "and 108 times 1.3 wide").toBeCloseTo(140.4, 6);
+    expect(group("bookshelf-wide")).toContain("scale(1.3)");
   });
   it("gives every upright compact book a spine band, 4 high, inside its own body, and the flat book none", () => {
     expect(BOOK_SHELF.bandH).toBe(4);
@@ -102,9 +112,13 @@ describe("book sizes and spine bands (R5.3, R5.13)", () => {
 });
 
 describe("stance on the board and the shelf rectangle (R5.1, R5.2)", () => {
-  it("is {103, 284, 57, 64} compact and {444, 496, 108, 81} landscape (owner corrections, 2026-11-28, R5.13, R5.14)", () => {
+  it("is {103, 284, 57, 64} compact and {444, 471.7, 140.4, 105.3} landscape (owner corrections, 2026-11-28, R5.13, R5.14, task 15)", () => {
     expect(RECT).toEqual({ x: 103, y: 284, w: 57, h: 64 });
-    expect(LAND).toEqual({ x: 444, y: 496, w: 108, h: 81 });
+    expect(LAND.x).toBe(444);
+    expect(LAND.y).toBeCloseTo(471.7, 6);
+    expect(LAND.w).toBeCloseTo(140.4, 6);
+    expect(LAND.h).toBeCloseTo(105.3, 6);
+    expect(LAND.y + LAND.h, "the bottom-left corner stays at (444, 577)").toBeCloseTo(577, 6);
   });
   it("ends at or before the candle keep-clear box's left edge (owner decision 2026-11-27)", () => {
     expect(RECT.x + RECT.w).toBeLessThanOrEqual(KEEP_CLEAR_COLUMN_UNITS.x);
@@ -174,7 +188,7 @@ describe("clear of the other furniture in both compositions (R5.2, R5.6)", () =>
   const wideDrawn = box([
     ...BOOK_SHELF_WIDE.books.flatMap((_, i) => wideBookCorners(i)),
     [BOOK_SHELF_WIDE.boardX, BOOK_SHELF_WIDE.base], [BOOK_SHELF_WIDE.boardX + BOOK_SHELF_WIDE.boardW, BOOK_SHELF_WIDE.base + BOOK_SHELF_WIDE.topH + BOOK_SHELF_WIDE.frontH + BOOK_SHELF_WIDE.bracketH],
-  ]);
+  ].map((p) => grow([p[0] as number, p[1] as number])));
   const drawn = box(Object.values(PIECES).flat());
   const stubShelf: R = { x: SHELF.x, y: SHELF.y, w: SHELF.w, h: SHELF.h };
   const stubLand: R = SHELF.landscape;
@@ -191,9 +205,14 @@ describe("clear of the other furniture in both compositions (R5.2, R5.6)", () =>
     }
     return true;
   };
-  it("draws the landscape shelf as its own drawing inside {444, 496, 108, 81}, right of the candle's column guard (R5.13, R5.14)", () => {
+  it("draws the landscape shelf as its own drawing inside {444, 471.7, 140.4, 105.3}, right of the candle's column guard (R5.13, R5.14)", () => {
     expect(within(wideDrawn, LAND)).toBe(true);
-    expect(LAND.y + LAND.h, "bottom of the brackets").toBe(BOOK_SHELF_WIDE.base + BOOK_SHELF_WIDE.topH + BOOK_SHELF_WIDE.frontH + BOOK_SHELF_WIDE.bracketH);
+    expect(LAND.y + LAND.h, "bottom of the brackets").toBeCloseTo(BOOK_SHELF_WIDE.base + BOOK_SHELF_WIDE.topH + BOOK_SHELF_WIDE.frontH + BOOK_SHELF_WIDE.bracketH, 6);
+    expect(BOOK_SHELF_LANDSCAPE_GUARD, "the guard keeps margins of at least 3 times 1.3 round the drawn shelf").toEqual({ x: 440, y: 467, w: 149, h: 114 });
+    expect(LAND.x - BOOK_SHELF_LANDSCAPE_GUARD.x).toBeGreaterThanOrEqual(3 * K);
+    expect(LAND.y - BOOK_SHELF_LANDSCAPE_GUARD.y).toBeGreaterThanOrEqual(3 * K - 1e-6);
+    expect(BOOK_SHELF_LANDSCAPE_GUARD.x + BOOK_SHELF_LANDSCAPE_GUARD.w - (LAND.x + LAND.w)).toBeGreaterThanOrEqual(3 * K);
+    expect(BOOK_SHELF_LANDSCAPE_GUARD.y + BOOK_SHELF_LANDSCAPE_GUARD.h - (LAND.y + LAND.h)).toBeGreaterThanOrEqual(3 * K);
     expect(DOOR_RECT.y - (LAND.y + LAND.h), "gap to the Door's arch").toBeGreaterThanOrEqual(60);
     expect(LAND.x, "right of the column guard").toBeGreaterThanOrEqual(LANDSCAPE_COLUMN_GUARD.x + LANDSCAPE_COLUMN_GUARD.w);
     expect(LAND.y, "about its former height (y 414 to 582)").toBeGreaterThanOrEqual(414);
@@ -279,7 +298,7 @@ describe("tokens, still setting and forced colours (R5.4, R5.6 to R5.9)", () => 
   it("sits in the setting group, below the night layer, so it is hidden with the setting in forced colours", () => {
     const setting = ROOM_SVG.indexOf('<g class="setting">'), night = ROOM_SVG.indexOf('<rect class="night"');
     for (const cls of ["bookshelf", "bookshelf-wide", "cobweb"]) {
-      const at = ROOM_SVG.indexOf(`<g class="${cls}">`);
+      const at = ROOM_SVG.search(new RegExp(`<g class="${cls}"[ >]`));
       expect(at, cls).toBeGreaterThan(setting);
       expect(at, cls).toBeLessThan(night);
     }

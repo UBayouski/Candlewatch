@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import type { HistoryEntry } from "../src/engine";
 import { BOOK_SHELF, BOOK_SHELF_WIDE, COBWEB, SHELF, SPINES } from "../src/scene/constants";
 import { bookCorners, wideBookCorners } from "../src/scene/room";
+import { BOOK_SHELF_LANDSCAPE_GUARD } from "../src/ui/layout";
 import { STRINGS } from "../src/strings";
 import { DOOR_RECT, placeControls } from "../src/ui/layout";
 import { hideInterface, patch, ratio, roomToPx } from "./room-art-fixtures";
@@ -147,8 +148,23 @@ for (const [width, height] of LANDSCAPE_REFERENCES) {
       const shelf = toUnits(shelfPage);
       expect(shelf.x, "book shelf right of the candle's column guard").toBeGreaterThanOrEqual(426);
       expect(shelf.w, "book shelf width").toBeGreaterThanOrEqual(100);
-      expect(shelf.h, "book shelf height").toBeGreaterThanOrEqual(75);
-      for (const b of (await boxesOf(page, ".bookshelf-wide .bkw")).map(toUnits)) expect(b.h, "book height").toBeLessThanOrEqual(DOOR_RECT.h / 4 + 0.5);
+      expect(shelf.h, "book shelf height").toBeGreaterThanOrEqual(100);
+      // Task 15 (owner correction, 2026-11-28): drawn 1.3 times larger about the bottom-left corner (444, 577): {444, 471.7, 140.4, 105.3}.
+      // The drawn ink starts at the board's left end, 2 units in from the rectangle's edge before the scale (446 -> 446.6).
+      console.log("BOOKSHELF", `${width}x${height}`, JSON.stringify(shelf));
+      expect(shelf.x, "ink's left edge: the board, 2 units in, scaled").toBeCloseTo(444 + 2 * 1.3, 0);
+      expect(shelf.y + shelf.h, "bottom edge stays at 577").toBeCloseTo(577, 0);
+      expect(shelf.x + shelf.w, "inside the drawn rectangle").toBeLessThanOrEqual(444 + 140.4 + 0.5);
+      expect(shelf.y, "the tallest book's top is the drawn rectangle's top").toBeCloseTo(471.7, 0);
+      const bookHeights = (await boxesOf(page, ".bookshelf-wide .bkw")).map(toUnits).map((b) => b.h);
+      for (const h of bookHeights) expect(h, "book height").toBeLessThanOrEqual(DOOR_RECT.h / 4 * 1.3 + 0.5);
+      expect(Math.max(...bookHeights), "tallest book about 78 units").toBeCloseTo(78, 0);
+      // Twelve ghosts stay clear of the larger shelf's guard in the same viewport.
+      const guard = BOOK_SHELF_LANDSCAPE_GUARD;
+      expect(shelf.x, "guard left").toBeGreaterThanOrEqual(guard.x);
+      expect(shelf.y, "guard top").toBeGreaterThanOrEqual(guard.y);
+      expect(shelf.x + shelf.w, "guard right").toBeLessThanOrEqual(guard.x + guard.w);
+      expect(shelf.y + shelf.h, "guard bottom").toBeLessThanOrEqual(guard.y + guard.h);
       expect(DOOR_RECT.y - (shelf.y + shelf.h), "gap to the Door's arch").toBeGreaterThanOrEqual(60);
       expect(await page.locator(".bookshelf-wide .bkw").count()).toBeGreaterThanOrEqual(5);
       expect(await page.locator(".bookshelf-wide .bkw").count()).toBeLessThanOrEqual(7);
@@ -197,6 +213,8 @@ for (const [width, height] of [[360, 640], [1280, 800]] as const) {
       const png = await page.screenshot({ animations: "disabled" });
       const mean = (pts: readonly Pt[]): Pt => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
       // The wall 6 units above the middle of a book's top edge (corners 1 and 2 are its top-left and top-right).
+      // The landscape shelf is drawn 1.3 times larger about (444, 577) (task 15): map the unscaled corners the same way.
+      const grow = (c: readonly Pt[]): readonly Pt[] => c.map((p): Pt => [444 + (p[0] - 444) * 1.3, 577 + (p[1] - 577) * 1.3]);
       const above = (c: readonly Pt[]): Pt => {
         const tl = nth(c, 1, "corner"), tr = nth(c, 2, "corner");
         return [(tl[0] + tr[0]) / 2, Math.min(tl[1], tr[1]) - 6];
@@ -211,7 +229,7 @@ for (const [width, height] of [[360, 640], [1280, 800]] as const) {
       if (wide) {
         BOOK_SHELF_WIDE.books.forEach((b, i) => {
           // Below the second band (offset 30 + 4) and above the foot: 60% down the book along its own axis, an 8-unit strip.
-          measure(`${SPINES[b.colour]} (book ${i})`, mean(wideBookCorners(i, b.h * 0.6, 8)), above(wideBookCorners(i)));
+          measure(`${SPINES[b.colour]} (book ${i})`, mean(grow(wideBookCorners(i, b.h * 0.6, 8))), above(grow(wideBookCorners(i))));
         });
       } else {
         BOOK_SHELF.books.forEach((_, i) => {

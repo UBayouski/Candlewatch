@@ -293,6 +293,10 @@ Record note (owner decision, 2026-11-28): `tasks.meta.json` stays empty (`{"pbtR
   - [x] 14.7 Add the `KIRO_USAGE.md` entry dated the day of the work, with "Surface: Kiro IDE", naming what stopped (if anything) and who decided.
     - _Requirements: R9.6._
 
+- [x] 15. Owner correction (2026-11-28): a larger landscape book shelf. Scale the landscape shelf, its brackets and its books to 1.3 times their size about the shelf's bottom-left corner (444, 577), so the tallest book is about 78 units; compact unchanged; every landscape ghost minimum holds and the pre-session controls do not touch the shelf at 1280 × 800, else try 1.2, else change nothing and report.
+  - _Requirements: R5.15, R3.9, R3.3, R3.6, R9.9. Design: D3, D6._
+  - Result: scale 1.3 kept, so the 1.2 fallback was not needed. `BOOK_SHELF_WIDE` keeps the unscaled geometry; `BOOK_SHELF_WIDE_SCALE = 1.3` and one transform on the `bookshelf-wide` group draw it about (444, 577), giving `BOOK_SHELF_WIDE_DRAWN` {444, 471.7, 140.4, 105.3} with the tallest book 78 units (62.4 CSS px at 1280 × 800, 84.2 at 1920 × 1080, 168.5 at 3840 × 2160). Guard `BOOK_SHELF_LANDSCAPE_GUARD` {440, 467, 149, 114} (was {441, 493, 114, 87}). Browser ink, identical in units at the three landscape references: x 446.6, y 471.7, w 135.2, h 105.3 (the board starts 2 units in); 157 units above the Door's arch. `LANDSCAPE_ANCHORS` unchanged (`slots.test.ts`). Landscape minima at 1280 × 800, 1920 × 1080 and 3840 × 2160: 12 ghosts, pair gap 12, guard clearance 1, inset 1, anchor triple span 76 and 66, and the nearest ghost area 4 units from the new shelf guard; P4 and the swept, mark and Door checks in `place.prop.test.ts` pass. Nearest pre-session control to the drawn shelf: 85.4 CSS px at 1280 × 800 and 268.8 at 1920 × 1080. Compact rectangle, guard and anchors unchanged. Requirement R5.15 added. Tests: `book-shelf.test.ts` (scale, drawn rectangle, tallest 78), `e2e/furniture-shelves.spec.ts` (ink edges against the drawn rectangle; a `BOOKSHELF` log line). Element count unchanged at 518 (scene 271, ghosts 78, Place 159, ring 7, front 3), stop line 550; built JS and CSS 170 273 bytes (was 170 128), stop line 180 000. `npm run verify` green: type-check and lint clean, 1 779 unit tests in 141 files, Playwright 816 passed, 9 skipped, 0 failed. All 99 captures retaken with `CANDLEWATCH_SHOTS=1`: 45 changed, all landscape captures that show the shelf (26 `candle-*`, 13 `controls-*`, 6 `ghosts-*`; no phone capture changed), and all 45 were opened at 1×: the shelf reads larger on the wall right of the candle, clear of the controls and every ghost. `public/og-image.png` remade as in 14.5 from the retaken `candle-lit-half-desktop.png` (1200 × 750, 120 px cropped from the top, 1200 × 630) and opened: flame, candle, time text, controls, Door and shelf in frame, no side bars.
+
 ## Coverage check
 
 | Requirement or property | Tasks |
@@ -321,6 +325,7 @@ Record note (owner decision, 2026-11-28): `tasks.meta.json` stays empty (`{"pbtR
 | R5.14 (owner correction, 2026-11-28, amends R5.10, R3.9) | 14.4 |
 | R9.9 (owner correction, 2026-11-28) | 14.5 |
 | R9.10, R9.4, R9.6 (task 14 batch) | 14.6, 14.7 |
+| R5.15 (owner correction, 2026-11-28, amends R5.13, R5.14 for landscape) | 15 |
 | night-and-graveyard R7.11 and Property 7 (owner correction, 2026-11-28) | 13.8 |
 | night-and-graveyard R2.19 (owner correction, 2026-11-28) | 13.9 |
 | night-and-graveyard R6.7 (owner correction, 2026-11-28) | 13.10 |
@@ -390,7 +395,8 @@ Record note (owner decision, 2026-11-28): `tasks.meta.json` stays empty (`{"pbtR
     { "id": 45, "tasks": ["14.4"] },
     { "id": 46, "tasks": ["14.5"] },
     { "id": 47, "tasks": ["14.6"] },
-    { "id": 48, "tasks": ["14.7"] }
+    { "id": 48, "tasks": ["14.7"] },
+    { "id": 49, "tasks": ["15"] }
   ]
 }
 ```

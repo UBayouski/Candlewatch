@@ -5,7 +5,7 @@
 // The floor line is y = 900: the candle's base, the clip line for everything lit, and the top of the zone.
 // Layers: wall, setting, tints, night mask, glass, stars, candle, lit and the topmost zone.
 
-import { BODY_X, BOOK_SHELF, BOOK_SHELF_WIDE, COBWEB, DRIP_CLEARANCE, DRIP_INSET, DRIPS, EMBER, RIM, SHELF, SPIDER, WINDOW, FLOOR_Y, LIGHT_FULL_UNITS } from "./constants";
+import { BODY_X, BOOK_SHELF, BOOK_SHELF_WIDE, BOOK_SHELF_WIDE_SCALE, COBWEB, DRIP_CLEARANCE, DRIP_INSET, DRIPS, EMBER, RIM, SHELF, SPIDER, WINDOW, FLOOR_Y, LIGHT_FULL_UNITS } from "./constants";
 
 import { BACKDROP } from "./backdrop";
 import { MOON } from "./moon";
@@ -207,7 +207,7 @@ const bookShelfWideGroup = () => {
   const body = books.map((_, i) => `<path class="bkw bkw-${(books[i]?.colour ?? 0) + 1}" d="${poly(wideBookCorners(i))}"/>`).join("");
   const bandPath = (ochre: boolean) => books.flatMap((b, i) => !("flat" in b) && (b.colour === 3) === ochre ? bands.map((s) => poly(wideBookCorners(i, s.offset, s.h))) : []).join("");
   return (
-    `<g class="bookshelf-wide">` +
+    `<g class="bookshelf-wide" transform="translate(${BOOK_SHELF_WIDE.x} ${BOOK_SHELF_WIDE.y + BOOK_SHELF_WIDE.h}) scale(${BOOK_SHELF_WIDE_SCALE}) translate(${-BOOK_SHELF_WIDE.x} ${-(BOOK_SHELF_WIDE.y + BOOK_SHELF_WIDE.h)})">` +
     `<path class="bs-top" d="M${boardX} ${base}h${boardW}v${topH}h-${boardW}z"/><path class="bs-front" d="M${boardX} ${front}h${boardW}v${frontH}h-${boardW}z"/>` +
     `<path class="bs-iron" d="${bracketX.map(bracket).join("")}"/>` +
     body + `<path class="bkw-band" d="${bandPath(false)}"/><path class="bkw-band-dark" d="${bandPath(true)}"/>` +

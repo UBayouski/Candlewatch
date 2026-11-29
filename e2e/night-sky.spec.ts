@@ -403,12 +403,12 @@ test("R4.14: with the falling star the newest state star is dim before the arriv
     expect(first.count).toBeGreaterThanOrEqual(1);
     expect(first.others).toBe(0);
     const before = await newestStar(page, 1_000);
-    const peak = await newestStar(page, 1_600);
-    const after = await newestStar(page, 1_899);
-    const rest = await newestStar(page, 1_950);
+    const peak = await newestStar(page, 1_610);
+    const after = await newestStar(page, 1_909);
+    const rest = await newestStar(page, 1_960);
     console.log("R4.14", JSON.stringify({ before, peak, rest }));
-    // The flash lasts from the arrival (1.5 s) to the end (1.9 s): 400 ms, one iteration.
-    expect(before.duration).toBe(1_900);
+    // The flash lasts from 10 ms after the arrival (1.51 s) to the end (1.91 s): 400 ms, one iteration (owner correction, 2026-11-28, R4.15).
+    expect(before.duration).toBe(1_910);
     expect(Math.abs(before.duration * (1 - (before.offsets[1] ?? 1)) - 400)).toBeLessThanOrEqual(2);
     expect(before.opacity).toBeLessThan(1);
     expect(before.scale).toBeCloseTo(1, 3);

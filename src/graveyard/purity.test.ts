@@ -330,6 +330,8 @@ describe("the whole folder keeps its layers apart (R1.1, R1.3, R1.7, R1.8)", () 
     // items and the card still appear at once. Every one of them stops under reduced motion.
     for (const m of css.matchAll(/([^{}]+)\{([^{}]*\b(?:transition|animation)\b[^{}]*)\}/g)) {
       const selector = (m[1] ?? "").trim();
+      // A keyframe's own easing (owner correction, 2026-11-28, R4.15: the falling star's ease-in travel, then a linear fade) is not a rule.
+      if (/^\d+(\.\d+)?%$/.test(selector) && /^\s*[^{}]*animation-timing-function:[^{}]*$/.test(m[2] ?? "")) continue;
       expect(selector, selector).toMatch(/^(?:\.p-(?:beam|grass|fall|fall-head|sun|moon)(?:, \.p-glow)?|\[data-lamp="dark"\] \.p-grass|\.p-beam, \.p-grass, \.p-fall, \.p-fall-head, \.p-arrive|\.p-state-star\.p-arrive|\.p-sun, \.p-glow(?:, \.p-moon)?)$/);
     }
     // Owner correction after deployment, 2026-11-26: the moon's dawn fade joins the sun's and stops under reduced motion with it.

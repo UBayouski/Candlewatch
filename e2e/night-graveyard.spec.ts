@@ -351,3 +351,60 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 3840, height: 21
     }
   });
 }
+
+// Owner correction, 2026-11-28 (night-and-graveyard R2.20): seen at 1x at about 2544 x 1258, at dawn, with stubs on three days. The stand's
+// back is opaque (no ground detail shows through), nothing flat stands under the stubs, and the plank line is one continuous line.
+test("R2.20: at 2544 x 1258 at dawn with stubs on three days, the stand is opaque, no flat strip lies under the stubs and the plank line is continuous", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const app = await openGraveyardApp(browser, { fixture: graveyardFixture("shelf-dawn-3", "burned-out", stoneHistory(0, 3)), viewport: { width: 2544, height: 1258 } });
+  try {
+    const { page } = app;
+    await openView(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const geo = await page.evaluate(() => {
+      const box = (el: Element) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+      return { back: box(document.querySelector(".p-stand .s-back") as Element), boards: [...document.querySelectorAll(".p-board .b-top")].map(box) };
+    });
+    expect(geo.boards.length).toBe(3);
+    const lum = (c: readonly number[]): number => {
+      const ch = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+      return 0.2126 * ch(c[0] ?? 0) + 0.7152 * ch(c[1] ?? 0) + 0.0722 * ch(c[2] ?? 0);
+    };
+    const withGround = await page.screenshot({ animations: "disabled" });
+    // (a) Hide everything drawn under the stand in the setting (the ground, pebbles, blades, mounds): the panel's pixels must not change.
+    await page.evaluate(() => {
+      for (let el = (document.querySelector(".p-stand") as Element).previousElementSibling; el; el = el.previousElementSibling) (el as SVGElement).style.setProperty("display", "none");
+    });
+    const withoutGround = await page.screenshot({ animations: "disabled" });
+    let worst = 0, counted = 0;
+    for (let y = Math.ceil(geo.back.y) + 2; y < geo.back.y + geo.back.h - 2; y += 3) for (let x = Math.ceil(geo.back.x) + 2; x < geo.back.x + geo.back.w - 2; x += 3) {
+      const a = rgbAt(withGround, x, y), b = rgbAt(withoutGround, x, y);
+      worst = Math.max(worst, ...a.map((v, i) => Math.abs(v - (b[i] ?? 0)))); counted++;
+    }
+    console.log(`SHELF (a) panel ${Math.round(geo.back.w)} x ${Math.round(geo.back.h)} px, ${counted} samples, largest change with the ground hidden ${worst}`);
+    expect(worst, "ground detail shows through the back panel").toBeLessThanOrEqual(2);
+    // (b) and (c) per board, in units from the board's left edge (344 wide) and from its top (the old bar ran 1 to 5 units below it).
+    for (const [i, board] of geo.boards.entries()) {
+      const s = board.w / 344, at = (relX: number, relY: number): readonly number[] => rgbAt(withGround, board.x + relX * s, board.y + relY * s);
+      const gaps = [84, 168], right = [245, 265, 285, 305, 325];
+      for (const relY of [1.5, 4.5]) {
+        const reference = at(285, relY);
+        for (const relX of [...gaps, ...right]) {
+          const diff = Math.max(...at(relX, relY).map((v, k) => Math.abs(v - (reference[k] ?? 0))));
+          console.log(`SHELF (b) row ${i} y+${relY} x+${relX}: change from the plank right of the stubs ${diff}`);
+          expect(diff, `row ${i}: a flat strip under the stubs at x+${relX}, y+${relY}`).toBeLessThanOrEqual(8);
+        }
+      }
+      // (c) the grain line (1 unit, half opacity, 3 units below the top) is darker than the plank above it at every sample, gaps included.
+      for (const relX of [12, 84, 168, 245, 285, 325]) {
+        const above = lum(at(relX, 1.5));
+        let low = Infinity;
+        for (let relY = 2.2; relY <= 3.8; relY += 0.2) low = Math.min(low, lum(at(relX, relY)));
+        console.log(`SHELF (c) row ${i} x+${relX}: plank ${above.toFixed(4)}, darkest on the line ${low.toFixed(4)}`);
+        expect(low, `row ${i}: the plank line is missing at x+${relX}`).toBeLessThan(above * 0.9);
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});

@@ -93,14 +93,22 @@ it("R4.14: the flash is bound to the falling star's own class, adds no element, 
   expect(css).toContain(".p-state-star.p-arrive {");
   expect(css).not.toMatch(/(^|\n)\.p-arrive \{/);
   const frames = /@keyframes star-arrive \{(.*)\}\n/.exec(css)?.[1] ?? "";
-  // Dim before the arrival (1.5 s of 1.9 s), brighter and larger for 400 ms, then today's resting values.
-  expect(frames).toMatch(/0%, 78\.9% \{ opacity: 0\.15; transform: scale\(1\); \}/);
-  expect(frames).toMatch(/84\.2% \{ opacity: 1; fill: #fff; transform: scale\(1\.6\); \}/);
+  // Dim until 10 ms after the contact (1.51 s of 1.91 s), brighter and larger for 400 ms, then today's resting values
+  // (owner correction, 2026-11-28, R4.15: the flash starts at contact or up to 50 ms after it, never before).
+  expect(frames).toMatch(/0%, 79\.058% \{ opacity: 0\.15; transform: scale\(1\); \}/);
+  expect(frames).toMatch(/84\.293% \{ opacity: 1; fill: #fff; transform: scale\(1\.6\); \}/);
   expect(frames).toMatch(/100% \{ opacity: 1; fill: var\(--sky-star\); transform: scale\(1\); \}/);
-  expect(rule(".p-state-star.p-arrive")).toContain("animation: star-arrive 1.9s linear both;");
-  // The streak arrives at 1.5 s, which is 78.9% of 1.9 s, and the flash is the remaining 400 ms.
-  expect(rule(".p-fall")).toContain("animation: fall-streak 1.5s");
-  expect(Math.round(1900 * 0.789)).toBe(1499);
+  expect(rule(".p-state-star.p-arrive")).toContain("animation: star-arrive 1.91s linear both;");
+  // The streak's head reaches the star at 1.5 s, 85.714% of its 1.75 s, at full opacity, then fades; the head's glow starts there too.
+  expect(rule(".p-fall")).toContain("animation: fall-streak 1.75s linear forwards;");
+  expect(rule(".p-fall-head")).toContain("animation: fall-head 1.75s linear forwards;");
+  expect(css).toMatch(/@keyframes fall-streak \{ 0% \{ stroke-dashoffset: 0\.12; opacity: 1; animation-timing-function: ease-in; \} 85\.714% \{ stroke-dashoffset: -0\.88; opacity: 1;/);
+  expect(css).toMatch(/@keyframes fall-head \{ 0%, 85\.714% \{ opacity: 0; \}/);
+  const contact = Math.round(1750 * 0.85714), flash = Math.round(1910 * 0.79058);
+  expect(contact).toBe(1500);
+  expect(flash - contact).toBeGreaterThanOrEqual(0);
+  expect(flash - contact).toBeLessThanOrEqual(50);
+  expect(Math.round(1910 * (1 - 0.79058))).toBe(400);
   // Nothing flashes under reduced motion.
   expect(css).toMatch(/\.p-beam, \.p-grass, \.p-fall, \.p-fall-head, \.p-arrive \{ animation: none !important; \}/);
 });

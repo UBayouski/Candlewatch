@@ -155,6 +155,16 @@ export const BOOK_SHELF_WIDE = {
   bands: [{ offset: 8, h: 4 }, { offset: 17, h: 3 }],
 } as const;
 /**
+ * Owner correction, 2026-11-28 (task 15, R5.10): the landscape shelf reads a little small, so the whole group (board, brackets and books) is drawn
+ * 1.3 times larger, about its bottom-left corner (444, 577), by one transform on the group. `BOOK_SHELF_WIDE` keeps the unscaled geometry;
+ * `BOOK_SHELF_WIDE_DRAWN` is the rectangle actually drawn: {444, 471.7, 140.4, 105.3}, the tallest book 78 units.
+ */
+export const BOOK_SHELF_WIDE_SCALE = 1.3;
+export const BOOK_SHELF_WIDE_DRAWN = {
+  x: BOOK_SHELF_WIDE.x, y: BOOK_SHELF_WIDE.y + BOOK_SHELF_WIDE.h - BOOK_SHELF_WIDE.h * BOOK_SHELF_WIDE_SCALE,
+  w: BOOK_SHELF_WIDE.w * BOOK_SHELF_WIDE_SCALE, h: BOOK_SHELF_WIDE.h * BOOK_SHELF_WIDE_SCALE,
+} as const;
+/**
  * The five spine tokens (owner correction, 2026-11-28, R5.11 and R5.13, task 14.3): oxblood, bottle green, dull navy, ochre and worn brown,
  * muted and old. Indexed by a book's `colour`.
  */
