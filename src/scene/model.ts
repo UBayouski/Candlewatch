@@ -1,4 +1,4 @@
-import { isBreak, timeLeftMs, waxFraction } from "../engine";
+import { PAUSE_LIMIT_MS, pauseLeftMs, timeLeftMs, waxFraction } from "../engine";
 import type { State } from "../engine";
 import {
   CANDLE_H,
@@ -8,9 +8,11 @@ import {
   GUTTER_MS,
   LIGHT_MAX,
   LIGHT_MIN,
+  SPIDER,
   STUB_H,
 } from "./constants";
 import { NO_FLICKER, flicker } from "./flicker";
+import { windowMoonPosition } from "./moon";
 import type { FlameMode, SceneModel, SceneOptions } from "./types";
 
 /** The flame mode is a pure function of the phase and the time left (R5.1 to R5.4). */
@@ -35,8 +37,19 @@ function dripsOf(frac: number): 0 | 1 | 2 | 3 {
 }
 
 /**
+ * The spider's level (room-furniture R6.2 to R6.5): the share of the pause allowance used while paused, 0 in every other phase,
+ * clamped to [0, 1] and rounded to a multiple of 1/170 (1/8 under reduced motion). Pure; reads only `pauseLeftMs` and `PAUSE_LIMIT_MS`.
+ */
+function spiderLevelOf(state: State, now: number, reducedMotion: boolean): number {
+  if (state.phase !== "paused") return 0;
+  const steps = reducedMotion ? SPIDER.reducedSteps : SPIDER.steps;
+  const used = Math.min(1, Math.max(0, 1 - pauseLeftMs(state, now) / PAUSE_LIMIT_MS));
+  return Math.min(1, Math.max(0, Math.round(used * steps) / steps));
+}
+
+/**
  * Turns the engine state into plain numbers and flags (design section 3). Pure, total and DOM-free.
- * Reads only `phase` and the selectors `timeLeftMs`, `waxFraction` and `isBreak` (R1.1, R1.2).
+ * Reads only `phase` and the selectors `timeLeftMs` and `waxFraction` (R1.1, R1.2).
  */
 export function sceneModel(state: State, now: number, options: SceneOptions = {}): SceneModel {
   const phase = state.phase;
@@ -44,6 +57,8 @@ export function sceneModel(state: State, now: number, options: SceneOptions = {}
   const ended = phase === "burned-out" || phase === "snuffed";
   const timeLeft = timeLeftMs(state, now);
   const frac = waxFraction(state, now);
+  // Condition A: the moon's progress is the wax fraction and nothing else (the phase only picks the rule).
+  const moon = windowMoonPosition(phase, running ? frac : phase === "idle" ? 1 : 0);
 
   const flameMode = flameModeOf(phase, timeLeft);
   const look = FLAME_LOOK[flameMode];
@@ -66,7 +81,9 @@ export function sceneModel(state: State, now: number, options: SceneOptions = {}
     stub: ended ? 1 : 0,
     lightRadius: phase === "idle" ? LIGHT_MIN : running ? LIGHT_MIN + (LIGHT_MAX - LIGHT_MIN) * frac : 0,
     dawn: phase === "burned-out" ? 1 : 0,
-    cooling: isBreak(state, now),
+    moonX: moon.x,
+    moonY: moon.y,
+    spiderLevel: spiderLevelOf(state, now, reducedMotion),
     flickerLean: motion.lean,
     flickerHeight: motion.height,
     flickerGlow: motion.glow,

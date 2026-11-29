@@ -1,13 +1,21 @@
-import { DOOR_RECT, LANDSCAPE_COLUMN_GUARD, LANDSCAPE_WINDOW_GUARD } from "../ui/layout";
+import {
+  BOOK_SHELF_COMPACT_GUARD, BOOK_SHELF_LANDSCAPE_GUARD, COBWEB_COMPACT_GUARD, COBWEB_LANDSCAPE_GUARD, DOOR_GUARD, DOOR_RECT,
+  LANDSCAPE_COLUMN_GUARD, LANDSCAPE_WINDOW_GUARD, SPIDER_STRIP_COMPACT_GUARD, SPIDER_STRIP_LANDSCAPE_GUARD,
+  STUB_SHELF_COMPACT_GUARD, STUB_SHELF_LANDSCAPE_GUARD, WINDOW_GUARD,
+} from "../ui/layout";
 import type { Placement, Rect } from "../ui/layout";
 import { GHOST_LIMIT, LANDSCAPE_ANCHORS, PORTRAIT_ANCHORS } from "./slots";
 
 type Anchor = readonly [number, number];
+/** The least gap, in room units, from any ghost area to the Door (room-furniture R3.2). */
+export const DOOR_GAP = 13;
 export interface GhostPlan {
   readonly anchors: readonly Anchor[];
   readonly halfWidth: number;
   readonly halfHeight: number;
   readonly maximum: number;
+  /** Whether the plan was made with the book shelf drawn (and its guard applied). */
+  readonly bookShelf: boolean;
 }
 
 const frac = (v: number): number => v - Math.floor(v);
@@ -28,7 +36,16 @@ export function ghostArea([x, y]: Anchor, halfWidth: number, halfHeight: number)
   return { x: x - halfWidth, y: y - halfHeight, w: halfWidth * 2, h: halfHeight * 2 };
 }
 
-export function ghostGuards(layout: Placement): { visible: Rect; guards: readonly Rect[] } {
+/**
+ * Whether the book shelf is drawn (room-furniture R3.8, owner decision 2026-11-27). A rule on the viewport only: landscape always
+ * shows it; a compact viewport shows it only where 12 ghosts fit with its guard. The drawing and the plan both read this.
+ */
+export function bookShelfShown(layout: Placement): boolean {
+  return planGhosts(layout).bookShelf;
+}
+
+/** `bookShelf` is whether the book shelf's guard applies; by default the viewport's own rule (`bookShelfShown`). */
+export function ghostGuards(layout: Placement, bookShelf: boolean = bookShelfShown(layout)): { visible: Rect; guards: readonly Rect[] } {
   const { ox, oy, scale } = layout.stage;
   const band = layout.zone;
   const width = band.w;
@@ -51,8 +68,12 @@ export function ghostGuards(layout: Placement): { visible: Rect; guards: readonl
     visible: toRoom({ x: 0, y: 0, w: width, h: height }),
     guards: [
       ...equipment,
-      layout.landscapeScene ? LANDSCAPE_WINDOW_GUARD : { x: 235, y: 44, w: 130, h: 222 },
-      { x: DOOR_RECT.x - 10, y: DOOR_RECT.y - 11, w: DOOR_RECT.w + 20, h: DOOR_RECT.h + 21 },
+      layout.landscapeScene ? LANDSCAPE_WINDOW_GUARD : WINDOW_GUARD,
+      DOOR_GUARD,
+      // Only the book shelf's guard gives way; every other furniture guard stays, and the guard goes with the shelf.
+      ...(layout.landscapeScene
+        ? [STUB_SHELF_LANDSCAPE_GUARD, ...(bookShelf ? [BOOK_SHELF_LANDSCAPE_GUARD] : []), COBWEB_LANDSCAPE_GUARD, SPIDER_STRIP_LANDSCAPE_GUARD]
+        : [STUB_SHELF_COMPACT_GUARD, ...(bookShelf ? [BOOK_SHELF_COMPACT_GUARD] : []), COBWEB_COMPACT_GUARD, SPIDER_STRIP_COMPACT_GUARD]),
       { x: 448, y: 833, w: 152, h: 67 },
       toRoom(band),
       ...controls.map((rect) => toRoom(rect, 6)),
@@ -62,7 +83,24 @@ export function ghostGuards(layout: Placement): { visible: Rect; guards: readonl
 
 /** The reference anchors and any responsive alternatives are chosen before assigning ghost identities. */
 export function planGhosts(layout: Placement): GhostPlan {
-  const { visible, guards } = ghostGuards(layout);
+  const cached = PLANS.get(layout);
+  if (cached) return cached;
+  const withShelf = planWith(layout, true);
+  // Owner decision 2026-11-27: where 12 do not fit with the book shelf, it gives way first, then the best pack that fits is kept.
+  const plan = layout.landscapeScene || withShelf.anchors.length === GHOST_LIMIT ? withShelf : planWith(layout, false);
+  PLANS.set(layout, plan);
+  return plan;
+}
+
+const PLANS = new WeakMap<Placement, GhostPlan>();
+
+/**
+ * The best deterministic pack with or without the book shelf's guard: 12 anchors from the first candidate order that reaches them,
+ * otherwise the most anchors, then the larger maximum, then the earlier order. Never empty while one area fits.
+ */
+function planWith(layout: Placement, bookShelf: boolean): GhostPlan {
+  const { visible, guards } = ghostGuards(layout, bookShelf);
+  let best: GhostPlan = { anchors: [], halfWidth: 48, halfHeight: 51, maximum: 1, bookShelf };
   const preferred = layout.landscapeScene ? LANDSCAPE_ANCHORS : PORTRAIT_ANCHORS;
   const maxima = layout.landscapeScene ? [1.7, 1.45, 1.2, 1] : [1];
   for (const maximum of maxima) {
@@ -71,7 +109,10 @@ export function planGhosts(layout: Placement): GhostPlan {
     const valid = (area: Rect) =>
       area.x >= visible.x + 1 && area.y >= visible.y + 1 &&
       area.x + area.w <= visible.x + visible.w - 1 && area.y + area.h <= visible.y + visible.h - 1 &&
-      guards.every((guard) => separation(area, guard) >= 1);
+      guards.every((guard) => separation(area, guard) >= 1) &&
+      // R3.2: every ghost area at least 13 units from the Door. The guard is only 10 outside the Door's sides, so the 1-unit guard clearance
+      // alone leaves 11 there (a lattice anchor at 420 x 540 did), and the gap is checked against the Door itself.
+      separation(area, DOOR_RECT) >= DOOR_GAP;
     const pack = (candidates: Iterable<Anchor>) => {
       const anchors: Anchor[] = [];
       const areas: Rect[] = [];
@@ -82,10 +123,11 @@ export function planGhosts(layout: Placement): GhostPlan {
         areas.push(area);
         if (anchors.length === GHOST_LIMIT) break;
       }
-      return { anchors, halfWidth, halfHeight, maximum };
+      return { anchors, halfWidth, halfHeight, maximum, bookShelf };
     };
     const witness = pack(preferred);
     if (witness.anchors.length === GHOST_LIMIT) return witness;
+    if (witness.anchors.length > best.anchors.length) best = witness;
 
     const minX = Math.max(-550, Math.ceil(visible.x + halfWidth + 1));
     const maxX = Math.min(1100, Math.floor(visible.x + visible.w - halfWidth - 1));
@@ -94,8 +136,8 @@ export function planGhosts(layout: Placement): GhostPlan {
     function* candidates(preferDesign: boolean, fromBottom: boolean): Iterable<Anchor> {
       if (preferDesign) yield* preferred;
       const lastY = 899 - halfHeight;
-      for (let y = fromBottom ? lastY : minY; y >= minY && y <= lastY; y += fromBottom ? -12 : 12) {
-        for (let step = 0; minX + step <= maxX; step += 12) {
+      for (let y = fromBottom ? lastY : minY; y >= minY && y <= lastY; y += fromBottom ? -4 : 4) {
+        for (let step = 0; minX + step <= maxX; step += 4) {
           yield [minX + step, y];
           yield [maxX - step, y];
         }
@@ -104,10 +146,11 @@ export function planGhosts(layout: Placement): GhostPlan {
     for (const [preferDesign, fromBottom] of [[true, false], [false, false], [false, true]] as const) {
       const plan = pack(candidates(preferDesign, fromBottom));
       if (plan.anchors.length === GHOST_LIMIT) return plan;
+      if (plan.anchors.length > best.anchors.length) best = plan;
     }
   }
-  // If there is no complete safe plan, the presentation keeps the textual count.
-  return { anchors: [], halfWidth: 48, halfHeight: 51, maximum: 1 };
+  // No complete plan: the best partial pack stands and the overflow mark counts the ghosts without an anchor.
+  return best;
 }
 
 export function placeGhost(plan: GhostPlan, slot: number, index: number, size: number) {

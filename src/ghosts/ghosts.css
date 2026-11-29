@@ -91,6 +91,35 @@
   animation: none;
 }
 
+/* --- at dawn (night-and-graveyard R11A.5): the session's ghosts paler and on their anchors, drifting a third as far; the plan is unchanged.
+   The stroke started at 0.55 (2.77:1 over the brightest room bound #566683) and is raised to 0.62 (3.08:1). The fill started at 0.3,
+   which left the eyes 2.06:1 on the body over the darkest dawn room; it is raised to 0.45 (3.19:1 on #05070d). --- */
+.ghost-layer {
+  --ghost-opacity-dawn: 0.45;
+  --ghost-stroke-opacity-dawn: 0.62;
+}
+
+.ghost-layer[data-dawn="true"] .body {
+  fill-opacity: var(--ghost-opacity-dawn);
+  stroke-opacity: var(--ghost-stroke-opacity-dawn);
+}
+
+/* Owner correction, 2026-11-28 (R11A.8): at dawn the ghosts keep drifting at one third of the distance, the same period (so one third
+   of the speed): the lit keyframes' translations divided by three. The slot rules above keep each ghost's own duration and delay. */
+.ghost-layer[data-dawn="true"] .drift {
+  animation-name: ghost-drift-dawn;
+}
+
+@keyframes ghost-drift-dawn {
+  from { translate: -2.667px 2px; }
+  50% { translate: 1.667px -2.667px; }
+  to { translate: 2.667px 1.333px; }
+}
+
+.ghost-layer[data-reduced="true"][data-dawn="true"] .drift {
+  animation: none;
+}
+
 /* room-art: identity-based shapes, internal glow and identical eyes by variant. */
 .ghost-layer { --ghost-eye: #0b1020; }
 .ghost-layer .eye { fill: var(--ghost-eye); }

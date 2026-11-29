@@ -8,7 +8,7 @@ Source of truth for scope: `docs/BRIEF.md`. Do not edit it unless the user asks.
 
 ## The rule
 
-**The costume is the function: every spooky element shows one piece of state.** Anything that moves or changes shows one piece of state. A still setting (a wall, a table, a window frame, door wood, ground) may be drawn only where the candle's light or the window's light falls on it, so it makes the light's state easier to read. No still setting may look like a state element. Nothing is a stock Halloween ornament. Take the setting off and every state is still readable. Any new moving or changing element must map to a piece of state, and any new still element must be a lit setting, or it does not ship.
+**The costume is the function: every spooky element shows one piece of state.** Anything that moves or changes shows one piece of state. A still setting (a wall, a table, a window frame, door wood, ground) may be drawn only where the candle's light or the window's light falls on it, so it makes the light's state easier to read. No still setting may look like a state element. Nothing is a stock Halloween ornament. Owner decision, 2026-11-27, saying what this has always meant: a familiar Halloween figure is allowed only when it shows exactly one piece of state, as the ghosts and gravestones do, or is the lit still setting that such a figure needs. Two cases are named: the spider shows how much of the pause allowance is used, and the cobweb is the still setting it hangs from (room-furniture R5, R6). Everything else stays banned. Take the setting off and every state is still readable. Any new moving or changing element must map to a piece of state, and any new still element must be a lit setting, or it does not ship.
 
 | Element | Shows |
 |---|---|
@@ -18,8 +18,15 @@ Source of truth for scope: `docs/BRIEF.md`. Do not edit it unless the user asks.
 | Ghosts | Distractions (one per distraction this session; size grows with time away) |
 | Graveyard | Snuffed sessions (a gravestone with intent and date) |
 | Shelf | Finished sessions (a candle stub, one shelf per day) |
-| Dawn | Completion |
-| Setting (wall, table, holder, window frame, door wood, ground) | Nothing of its own: where the candle's light or the window's light reaches, so the light is easier to read |
+| Dawn | Completion (the window's shaft, the graveyard's glow band over the hills, the session's ghosts paler and drifting a third as far (still under reduced motion), and for the first 10 s of a live burn-out an ember at the wick tip) |
+| Lighthouse lamp and beam (graveyard) | Whether the last session was not let go dark: lit with a sweeping beam, or dark; the grass leans in the beam the same way |
+| State stars (graveyard) | Sessions burned to the end today, up to 12; a falling star marks a newly completed one. Fainter background stars show nothing |
+| Graveyard moon | Days of the last 7 with a completed session (thin crescent to full disc) |
+| Window moon (room) | Session progress; it sets by dawn |
+| Room shelf | Sessions completed today (up to 4 wax stubs; the count beyond that stays in the graveyard) |
+| Door | A usable Door (amber handle, no bar) or a running session (dark iron bar with two brackets, no handle) |
+| Spider | How much of the pause allowance is used (at the web when not paused; lowers on its thread while paused) |
+| Setting (wall, table, holder, window frame, door wood, ground, book shelf, cobweb, the stub shelf's board and brackets) | Nothing of its own: where the candle's light or the window's light reaches, so the light is easier to read |
 
 Time left is also always shown as text (`12:31`), in the page title while a session runs, and to screen readers.
 

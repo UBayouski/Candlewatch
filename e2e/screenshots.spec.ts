@@ -13,7 +13,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { KEEP_CLEAR_COLUMN_UNITS } from "../src/ui/layout";
 import { fontsLoaded, judgeFigures, platformFonts, readFigures } from "./font-fixtures";
+import { MIN, T0 } from "./controls-fixtures";
 import {
+  entryAt,
   ghostShotFixture,
   graveyardFixture,
   largeHistory,
@@ -22,9 +24,12 @@ import {
   overlaps,
   press,
   readGhosts,
+  sessionWith,
   settle,
   smallHistory,
   stageOf,
+  stoneHistory,
+  withDistractions,
   toPage,
   viewOf,
 } from "./graveyard-fixtures";
@@ -41,6 +46,27 @@ const SHOTS = STATES.flatMap((fixture) => [
   { file: `candle-${fixture.name}-phone.png`, fixture, viewport: VIEWPORTS.phone, reducedMotion: false },
   { file: `candle-${fixture.name}-desktop-reduced.png`, fixture, viewport: VIEWPORTS.desktop, reducedMotion: true },
 ]);
+
+for (const size of ["desktop", "phone"] as const) {
+  const file = `candle-top-drips-${size}.png`;
+  test(file, async ({ browser }, testInfo) => {
+    const target = OPT_IN ? join(DIR, file) : testInfo.outputPath(file);
+    const scene = await openScene(browser, SCENE_FIXTURES.litThreeDrips, {
+      viewport: VIEWPORTS[size], mobile: size === "phone",
+    });
+    try {
+      const lengths = await scene.page.locator(".drip-full").evaluateAll((paths) =>
+        paths.map((path) => ({ opacity: getComputedStyle(path).opacity, length: path.getBoundingClientRect().height })));
+      expect(lengths.map(({ opacity }) => opacity)).toEqual(["1", "1", "1"]);
+      expect(new Set(lengths.map(({ length }) => length)).size).toBe(3);
+      expect(Math.min(...lengths.map(({ length }) => length))).toBeGreaterThanOrEqual(24);
+      await scene.page.mouse.move(1, 1);
+      await scene.page.screenshot({ path: target, animations: "disabled" });
+    } finally {
+      await scene.close();
+    }
+  });
+}
 
 test("there are 21 screenshots to take", () => {
   expect(SHOTS).toHaveLength(21);
@@ -163,6 +189,29 @@ for (const shot of [...GHOST_SHOTS, ...GRAVEYARD_SHOTS]) {
   });
 }
 
+// night-and-graveyard task 17, costume review C1: the session's ghosts at dawn (R11A.5), pale and still on their anchors.
+test("ghosts-dawn-desktop.png", async ({ browser }, testInfo) => {
+  const file = "ghosts-dawn-desktop.png";
+  const target = OPT_IN ? join(DIR, file) : testInfo.outputPath(file);
+  if (OPT_IN) mkdirSync(DIR, { recursive: true });
+  const app = await openGraveyardApp(browser, { fixture: withDistractions(12, "burned-out"), viewport: VIEWPORTS.desktop });
+  try {
+    const { page } = app;
+    await fontsLoaded(page);
+    await page.mouse.move(1, 1);
+    const ghosts = await readGhosts(page);
+    expect(await viewOf(page)).toBe("room");
+    expect(ghosts.ghosts).toHaveLength(12);
+    expect(ghosts.mark.shown).toBe(false);
+    await expect(page.locator("#ghost-root svg")).toHaveAttribute("data-dawn", "true");
+    await page.screenshot({ path: target, animations: "disabled" });
+    console.log(`SHOT ${file} | phase burned-out | ghosts ${ghosts.ghosts.length}`);
+    expect(app.errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 for (const shot of SHOTS) {
   test(shot.file, async ({ browser }, testInfo) => {
     const target = OPT_IN ? join(DIR, shot.file) : testInfo.outputPath(shot.file);
@@ -193,6 +242,209 @@ for (const shot of SHOTS) {
     }
   });
 }
+
+// --- night-and-graveyard D9, Batch 1: the graveyard with one, three, ten and no stones -------------------------------------
+const NIGHT_BATCH_1 = [
+  { file: "graveyard-one-phone.png", history: stoneHistory(1), viewport: VIEWPORTS.phone, stones: 1 },
+  { file: "graveyard-one-desktop.png", history: stoneHistory(1), viewport: VIEWPORTS.desktop, stones: 1 },
+  { file: "graveyard-ten-phone.png", history: stoneHistory(10), viewport: VIEWPORTS.phone, stones: 10 },
+  { file: "graveyard-ten-desktop.png", history: stoneHistory(10), viewport: VIEWPORTS.desktop, stones: 10 },
+  { file: "graveyard-empty-phone.png", history: [], viewport: VIEWPORTS.phone, stones: 0 },
+  { file: "graveyard-empty-desktop.png", history: [], viewport: VIEWPORTS.desktop, stones: 0 },
+  { file: "graveyard-three-phone.png", history: stoneHistory(3), viewport: VIEWPORTS.phone, stones: 3 },
+  { file: "graveyard-three-desktop.png", history: stoneHistory(3), viewport: VIEWPORTS.wide, stones: 3 },
+] as const;
+
+for (const shot of NIGHT_BATCH_1) {
+  test(shot.file, async ({ browser }, testInfo) => {
+    const target = OPT_IN ? join(DIR, shot.file) : testInfo.outputPath(shot.file);
+    if (OPT_IN) mkdirSync(DIR, { recursive: true });
+    const phone = shot.viewport === VIEWPORTS.phone;
+    const app = await openGraveyardApp(browser, { fixture: graveyardFixture(`idle-${shot.stones}`, "idle", shot.history), viewport: shot.viewport, mobile: phone, touch: false });
+    try {
+      const { page } = app;
+      // With no stone no card opens, and Escape would leave the view.
+      if (shot.stones > 0) await plainView(page); else await openView(page);
+      await fontsLoaded(page);
+      if (!phone) await page.mouse.move(1, 1);
+      expect(await viewOf(page)).toBe("graveyard");
+      expect(await page.locator("#graveyard-stones button.item").count()).toBe(shot.stones);
+      expect(await page.locator("#graveyard-card").isVisible()).toBe(false);
+      await page.screenshot({ path: target, animations: "disabled" });
+      console.log(`SHOT ${shot.file} | stones ${shot.stones} | ${shot.viewport.width} x ${shot.viewport.height}`);
+      expect(app.errors).toEqual([]);
+    } finally { await app.close(); }
+  });
+}
+
+// --- night-and-graveyard D9, Batch 2: the lamp lit and dark, the Dawn glow, the falling star's halo -------------------------
+/** Three stones, three days of stubs, and four more stubs today: five state stars, the moon at 3 of 7. */
+const skyHistory = [...stoneHistory(3), ...[1, 2, 3, 4].map((h) => entryAt({ endedAt: T0 - 8 * 60 * MIN + h * 60 * MIN, outcome: "burned-out", lengthMin: 25, intent: `Watch ${h}` }))];
+const NIGHT_BATCH_2 = [
+  { file: "graveyard-lamp-lit-desktop.png", fixture: graveyardFixture("sky-lit", "idle", skyHistory), reduced: false, lamp: "lit" },
+  { file: "graveyard-lamp-dark-desktop.png", fixture: graveyardFixture("sky-dark", "idle", [...skyHistory, entryAt({ endedAt: T0 - 2 * 60 * MIN, outcome: "snuffed", lengthMin: 25, intent: "Let go" })]), reduced: false, lamp: "dark" },
+  { file: "graveyard-dawn-lit-desktop.png", fixture: graveyardFixture("sky-dawn", "burned-out", skyHistory), reduced: false, lamp: "lit" },
+  { file: "graveyard-falling-star-halo-desktop-reduced.png", fixture: graveyardFixture("sky-halo", "burned-out", skyHistory), reduced: true, lamp: "lit" },
+  // Owner item 4b: the same dawn at 360 x 640 on a touch phone, to see the sun and the warm band at 1x.
+  { file: "graveyard-dawn-lit-phone.png", fixture: graveyardFixture("sky-dawn-phone", "burned-out", skyHistory), reduced: false, lamp: "lit", phone: true },
+] as const;
+
+for (const shot of NIGHT_BATCH_2) {
+  test(shot.file, async ({ browser }, testInfo) => {
+    const target = OPT_IN ? join(DIR, shot.file) : testInfo.outputPath(shot.file);
+    if (OPT_IN) mkdirSync(DIR, { recursive: true });
+    const phone = "phone" in shot;
+    const app = await openGraveyardApp(browser, { fixture: shot.fixture, viewport: phone ? VIEWPORTS.phone : VIEWPORTS.desktop, reducedMotion: shot.reduced, mobile: phone, touch: false });
+    try {
+      const { page } = app;
+      await plainView(page);
+      await fontsLoaded(page);
+      if (!phone) await page.mouse.move(1, 1);
+      expect(await viewOf(page)).toBe("graveyard");
+      expect(await page.locator("#graveyard svg.place").getAttribute("data-lamp")).toBe(shot.lamp);
+      expect(await page.locator("#graveyard .p-halo").count()).toBe(shot.file.includes("-halo-") ? 1 : 0);
+      await page.screenshot({ path: target, animations: "disabled" });
+      console.log(`SHOT ${shot.file} | lamp ${shot.lamp} | state stars ${await page.locator("#graveyard .p-state-star").count()}`);
+      expect(app.errors).toEqual([]);
+    } finally { await app.close(); }
+  });
+}
+
+// --- night-and-graveyard D9, Batch 3: the room shelf with 0, 1 and 5 of Today's stubs, and the window moon's path -------------
+// 21:37 UTC (as in night-shelf.spec.ts): no local midnight falls within the stubs' five minutes in any time zone.
+const SHELF_NOW = T0 + 97 * MIN;
+const shelfHistory = (n: number) => Array.from({ length: n }, (_, i) => entryAt({ endedAt: SHELF_NOW - (n - i) * MIN + 20_000, lengthMin: 5 }));
+const NIGHT_BATCH_3_SHELF = ([0, 1, 5] as const).flatMap((n) => (["desktop", "phone"] as const).map((size) => ({ file: `candle-shelf-${n}-${size}.png`, n, size })));
+
+for (const shot of NIGHT_BATCH_3_SHELF) {
+  test(shot.file, async ({ browser }, testInfo) => {
+    const target = OPT_IN ? join(DIR, shot.file) : testInfo.outputPath(shot.file);
+    if (OPT_IN) mkdirSync(DIR, { recursive: true });
+    const phone = shot.size === "phone";
+    const app = await openGraveyardApp(browser, { fixture: graveyardFixture(`shelf-${shot.n}`, "idle", shelfHistory(shot.n)), now: SHELF_NOW, viewport: VIEWPORTS[shot.size], mobile: phone, touch: false });
+    try {
+      const { page } = app;
+      await fontsLoaded(page);
+      if (!phone) await page.mouse.move(1, 1);
+      expect(await viewOf(page)).toBe("room");
+      const shelf = await page.evaluate(() => {
+        const scene = document.querySelector<HTMLElement>("#scene");
+        return { phase: scene?.getAttribute("data-phase"), count: scene?.style.getPropertyValue("--shelf-count"), text: scene?.querySelectorAll("text").length ?? -1 };
+      });
+      expect(shelf).toEqual({ phase: "idle", count: String(shot.n), text: 0 });
+      await page.screenshot({ path: target, animations: "disabled" });
+      console.log(`SHOT ${shot.file} | phase ${shelf.phase} | Today's stubs ${shelf.count} | no overflow text`);
+      expect(app.errors).toEqual([]);
+    } finally { await app.close(); }
+  });
+}
+
+const NIGHT_BATCH_3_MOON = [
+  { file: "candle-window-moon-start-desktop.png", fixture: SCENE_FIXTURES.litStart, phase: "lit", moon: { x: 250, y: 210 }, shown: true }, // the arc runs from x 250 to 351.5 (MOON in src/scene/moon.ts, room-furniture D2)
+  { file: "candle-window-moon-half-desktop.png", fixture: SCENE_FIXTURES.litHalf, phase: "lit", moon: { x: 301, y: 140 }, shown: true }, // (250 + 351.5) / 2 = 300.75, written to the unit
+  { file: "candle-window-moon-set-desktop.png", fixture: SCENE_FIXTURES.burnedOut, phase: "burned-out", moon: { x: 351.5, y: 265 }, shown: false },
+] as const;
+
+for (const shot of NIGHT_BATCH_3_MOON) {
+  test(shot.file, async ({ browser }, testInfo) => {
+    const target = OPT_IN ? join(DIR, shot.file) : testInfo.outputPath(shot.file);
+    if (OPT_IN) mkdirSync(DIR, { recursive: true });
+    const scene = await openScene(browser, shot.fixture, { viewport: VIEWPORTS.desktop });
+    try {
+      const { page } = scene;
+      await fontsLoaded(page);
+      await page.mouse.move(1, 1);
+      const moon = await page.evaluate(() => {
+        const scene = document.querySelector("#scene") as Element;
+        const style = getComputedStyle(scene);
+        return {
+          phase: scene.getAttribute("data-phase"),
+          x: Number(style.getPropertyValue("--moon-x")),
+          y: Number(style.getPropertyValue("--moon-y")),
+          opacity: Number(getComputedStyle(document.querySelector(".moon-glass") as Element).opacity),
+        };
+      });
+      expect(moon.phase).toBe(shot.phase);
+      expect({ x: moon.x, y: moon.y }).toEqual(shot.moon);
+      expect(moon.opacity).toBe(shot.shown ? 1 : 0);
+      await page.screenshot({ path: target, animations: "disabled" });
+      console.log(`SHOT ${shot.file} | phase ${moon.phase} | moon ${moon.x},${moon.y} | glass opacity ${moon.opacity}`);
+    } finally { await scene.close(); }
+  });
+}
+
+// --- room-furniture task 10.5 (R8.7, D7): the spider at the web, halfway and lowered, the stub shelf with 0, 4 and 5 of Today's stubs on the
+// phone, and (owner addition) a short phone with 12 ghosts due, where the book shelf gives way and the overflow mark counts the ghosts that
+// do not fit. SHELF.cap is 4, so 4 and 5 both show four stubs.
+const SPIDER_PAUSED_AT = T0 + 5 * MIN;
+const spiderFixture = (name: string, usedMs: number): Fixture => ({
+  name, state: { phase: "paused", history: [], session: sessionWith(T0, 25, 0), pausedAt: SPIDER_PAUSED_AT }, now: SPIDER_PAUSED_AT + usedMs,
+});
+const FURNITURE_SPIDER = ([["web", 0, 0], ["half", 5 * MIN, 0.5], ["low", 10 * MIN - 1000, 1]] as const).flatMap(([name, used, level]) =>
+  (["desktop", "phone"] as const).map((size) => ({ file: `candle-spider-${name}-${size}.png`, fixture: spiderFixture(`spider-${name}`, used), level, size })));
+
+for (const shot of FURNITURE_SPIDER) {
+  test(shot.file, async ({ browser }, testInfo) => {
+    const target = OPT_IN ? join(DIR, shot.file) : testInfo.outputPath(shot.file);
+    if (OPT_IN) mkdirSync(DIR, { recursive: true });
+    const phone = shot.size === "phone";
+    const app = await openGraveyardApp(browser, { fixture: shot.fixture, viewport: VIEWPORTS[shot.size], mobile: phone, touch: false });
+    try {
+      const { page } = app;
+      await fontsLoaded(page);
+      if (!phone) await page.mouse.move(1, 1);
+      const read = await page.evaluate(() => {
+        const scene = document.querySelector("#scene") as Element;
+        return { phase: scene.getAttribute("data-phase"), level: Number(getComputedStyle(scene).getPropertyValue("--spider-level") || 0) };
+      });
+      expect(read).toEqual({ phase: "paused", level: shot.level });
+      await page.screenshot({ path: target, animations: "disabled" });
+      console.log(`SHOT ${shot.file} | phase ${read.phase} | spider level ${read.level} | ${await page.locator("#spider-text").textContent()}`);
+      expect(app.errors).toEqual([]);
+    } finally { await app.close(); }
+  });
+}
+
+const FURNITURE_SHELVES = ([0, 4, 5] as const).map((n) => ({ file: `candle-shelves-${n}-phone.png`, n }));
+for (const shot of FURNITURE_SHELVES) {
+  test(shot.file, async ({ browser }, testInfo) => {
+    const target = OPT_IN ? join(DIR, shot.file) : testInfo.outputPath(shot.file);
+    if (OPT_IN) mkdirSync(DIR, { recursive: true });
+    const app = await openGraveyardApp(browser, { fixture: graveyardFixture(`shelves-${shot.n}`, "idle", shelfHistory(shot.n)), now: SHELF_NOW, viewport: VIEWPORTS.phone, mobile: true, touch: false });
+    try {
+      const { page } = app;
+      await fontsLoaded(page);
+      const read = await page.evaluate(() => {
+        const scene = document.querySelector<HTMLElement>("#scene");
+        return { phase: scene?.getAttribute("data-phase"), count: scene?.style.getPropertyValue("--shelf-count"), bookshelf: scene?.getAttribute("data-bookshelf") };
+      });
+      expect(read).toEqual({ phase: "idle", count: String(shot.n), bookshelf: "on" });
+      await page.screenshot({ path: target, animations: "disabled" });
+      console.log(`SHOT ${shot.file} | Today's stubs ${read.count} (shown ${Math.min(shot.n, 4)}) | book shelf ${read.bookshelf}`);
+      expect(app.errors).toEqual([]);
+    } finally { await app.close(); }
+  });
+}
+
+test("ghosts-12-short-phone.png", async ({ browser }, testInfo) => {
+  const file = "ghosts-12-short-phone.png";
+  const target = OPT_IN ? join(DIR, file) : testInfo.outputPath(file);
+  if (OPT_IN) mkdirSync(DIR, { recursive: true });
+  const app = await openGraveyardApp(browser, { fixture: ghostShotFixture(12), viewport: { width: 360, height: 600 }, mobile: true, touch: false });
+  try {
+    const { page } = app;
+    await fontsLoaded(page);
+    const ghosts = await readGhosts(page);
+    expect(await viewOf(page)).toBe("room");
+    expect(await page.locator("#scene").getAttribute("data-bookshelf")).toBe("off");
+    expect(ghosts.ghosts).toHaveLength(10);
+    expect(ghosts.mark.shown).toBe(true);
+    expect(ghosts.mark.text).toBe("+2");
+    await page.screenshot({ path: target, animations: "disabled" });
+    console.log(`SHOT ${file} | 360 x 600 | ghosts ${ghosts.ghosts.length} mark ${ghosts.mark.text} | book shelf off | label ${JSON.stringify(await page.locator("#scene").getAttribute("aria-label"))}`);
+    expect(app.errors).toEqual([]);
+  } finally { await app.close(); }
+});
 
 test.describe("room-art added screenshots", () => {
   test.describe.configure({ mode: "serial" });

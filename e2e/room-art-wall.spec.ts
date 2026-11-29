@@ -25,8 +25,11 @@ test.describe("room-art E3: the wall and window", () => {
               const s = getComputedStyle(frame.querySelector(selector) as Element);
               return `${s.fill}|${s.stroke}`;
             }));
-          const fRoom = windowPoint(viewport.width, viewport.height, 244, 150);
-          const gRoom = windowPoint(viewport.width, viewport.height, 260, 150);
+          // The frame is 8 wide on each side (x 228..236 and 365..373) with the glass between (room-furniture D2). The landscape frame now
+          // starts at x -75, where the Edge_Shade darkens frame and glass alike, so the pair is sampled on the right side, next to the candle:
+          // the frame at 369 and the right pane at 356.
+          const fRoom = windowPoint(viewport.width, viewport.height, 369, 150);
+          const gRoom = windowPoint(viewport.width, viewport.height, 356, 150);
           const f = roomToPx(viewport.width, viewport.height, fRoom.x, fRoom.y);
           const g = roomToPx(viewport.width, viewport.height, gRoom.x, gRoom.y);
           const frameGlass = ratio(patch(png, f.x, f.y), patch(png, g.x, g.y));

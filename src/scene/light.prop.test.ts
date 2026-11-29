@@ -20,7 +20,7 @@ it("Feature: room-art, Property 6: The light model mirrors the picture (pure hal
   expect(poolLight(distance+1,0,r)).toBeLessThanOrEqual(poolLight(distance,0,r)+1e-14);
   expect(poolLight(distance,0,r)).toBeLessThanOrEqual(poolLight(distance,0,1)+1e-14);
   expect(windowProfile(distance+1)).toBeLessThanOrEqual(windowProfile(distance)+1e-14);
-  expect(windowLightAt(300+Math.abs(x-300)+1,y,r,dawn)).toBeLessThanOrEqual(windowLightAt(300+Math.abs(x-300),y,r,dawn)+1e-14);
+  expect(windowLightAt(WINDOW_LIGHT.cx+Math.abs(x-WINDOW_LIGHT.cx)+1,y,r,dawn)).toBeLessThanOrEqual(windowLightAt(WINDOW_LIGHT.cx+Math.abs(x-WINDOW_LIGHT.cx),y,r,dawn)+1e-14);
   expect(lightAt(x,y,f,rd,r,1)+1e-14).toBeGreaterThanOrEqual(v);
   expect(lightAt(x,y,f,poolRadiusDrawn(phase,1),1,dawn)+1e-14).toBeGreaterThanOrEqual(v);
   const tint=tintAt(x,y,f,rd);expect(tint).toBeCloseTo(.42*p,12);expect(tint).toBeLessThanOrEqual(.42);if(phase==="idle")expect(tint).toBe(0);
@@ -28,7 +28,7 @@ it("Feature: room-art, Property 6: The light model mirrors the picture (pure hal
   expect(poolRadiusDrawn("idle", .2)).toBe(0);
   expect(tintAt(300,f,f,poolRadiusDrawn("idle",.2))).toBe(0);
   for(const sign of [-1,1])for(const [distance,shade,veil] of [[320,0,0],[560,.41,.375],[800,.82,.75],[1500,.82,.75]] as const){
-   const xx=300+sign*distance;
+   const xx=WINDOW_LIGHT.cx+sign*distance;
    expect(edgeShade(xx)).toBeCloseTo(shade,12);expect(veilAt(xx)).toBeCloseTo(veil,12);
    expect(Reflect.apply(edgeShade,null,[xx,r,dawn])).toBe(edgeShade(xx));
    expect(windowLightAt(xx,y,r,dawn)).toBeCloseTo(windowLight(r,dawn)*windowProfile(Math.hypot(distance,y-155))*(1-shade),12);
@@ -45,8 +45,8 @@ it("Feature: room-art, Property 13: The Window_Light carries no time left",()=>{
   expect(windowLightAt(x,y,r,0)).toBeCloseTo(windowLightAt(x,y,s,0),12);
   expect(lightAt(x,y,600,r,r,1)+1e-14).toBeGreaterThanOrEqual(lightAt(x,y,600,r,r,dawn));
   for(const d of [0,1]){
-   expect(windowLightAt(300,y,r,d)).toBeCloseTo(windowLight(r,d)*windowProfile(Math.abs(y-155)),12);
-   for(const offset of [-1500,-800,800,1500])expect(windowLightAt(300+offset,y,r,d)).toBeCloseTo(.18*windowLight(r,d)*windowProfile(Math.hypot(offset,y-155)),12);
+   expect(windowLightAt(WINDOW_LIGHT.cx,y,r,d)).toBeCloseTo(windowLight(r,d)*windowProfile(Math.abs(y-155)),12);
+   for(const offset of [-1500,-800,800,1500])expect(windowLightAt(WINDOW_LIGHT.cx+offset,y,r,d)).toBeCloseTo(.18*windowLight(r,d)*windowProfile(Math.hypot(offset,y-155)),12);
   }
  }),PROP_PARAMS);
 });

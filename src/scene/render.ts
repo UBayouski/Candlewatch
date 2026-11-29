@@ -1,5 +1,5 @@
 import { STRINGS } from "../strings";
-import { ROOM_SVG } from "./room";
+import { DRIP_LIMITS, ROOM_SVG } from "./room";
 import type { SceneExtra, SceneModel } from "./types";
 
 /** What the renderer needs from its root element. A real `HTMLElement` satisfies it. */
@@ -27,7 +27,11 @@ const PROPERTIES: readonly (readonly [keyof SceneModel, string])[] = [
   ["stub", "--stub"],
   ["lightRadius", "--light-radius"],
   ["dawn", "--dawn"],
-  ["cooling", "--cooling"],
+  // The window moon, in compact window units, quantised by the model (night-and-graveyard D6, R8.7).
+  ["moonX", "--moon-x"],
+  ["moonY", "--moon-y"],
+  // The spider's travel as a share of the pause allowance used, quantised by the model (room-furniture D4, R6.5).
+  ["spiderLevel", "--spider-level"],
   ["flickerLean", "--flicker-lean"],
   ["flickerHeight", "--flicker-height"],
   ["flickerGlow", "--flicker-glow"],
@@ -60,6 +64,8 @@ export function createScene(root: SceneRoot): Scene {
   const written = new Map<string, string>();
   let calls = 0;
   let announced: string | null = null;
+  let lastPhase: SceneModel["phase"] | null = null;
+  let ember: "on" | "off" = "off";
 
   const write = (key: string, value: string, set: () => void): void => {
     if (written.get(key) === value) return;
@@ -79,6 +85,42 @@ export function createScene(root: SceneRoot): Scene {
         const value = attributeText(model[field]);
         write(name, value, () => {
           root.setAttribute(name, value);
+        });
+      }
+      // The ember (R11A.3, R11A.4): on only for a lit or paused to burned-out change seen in this page; the first apply after a
+      // load has no earlier phase, so a reload while burned-out shows none. Any other phase clears it. Page lifetime only: not stored.
+      const before = lastPhase;
+      lastPhase = model.phase;
+      if (model.phase !== "burned-out") ember = "off";
+      else if (before === "lit" || before === "paused") ember = "on";
+      write("data-ember", ember, () => {
+        root.setAttribute("data-ember", ember);
+      });
+
+      // Each drip's full-length limit for both compositions, as plain custom properties; scene.css picks one by [data-landscape]
+      // (owner correction D, round 5: typed attr() is Chromium-only, so Firefox and Safari lost the drip clip).
+      DRIP_LIMITS.forEach(({ compact, landscape }, i) => {
+        for (const [kind, value] of [["compact", compact], ["landscape", landscape]] as const) {
+          const name = `--drip-${i + 1}-${kind}`, text = `${value}px`;
+          write(name, text, () => {
+            root.style.setProperty(name, text);
+          });
+        }
+      });
+
+      // The room shelf (R10): Today's stubs as one custom property (the stylesheet draws up to `SHELF.cap`); no text is written for the rest.
+      if (extra?.todaysStubCount !== undefined) {
+        const count = Number.isFinite(extra.todaysStubCount) ? Math.max(0, Math.floor(extra.todaysStubCount)) : 0;
+        write("--shelf-count", String(count), () => {
+          root.style.setProperty("--shelf-count", String(count));
+        });
+      }
+
+      // The book shelf gives way on compact viewports where 12 ghosts do not fit with its guard (room-furniture R3.8); scene.css hides it.
+      if (extra?.bookShelf !== undefined) {
+        const shelf = extra.bookShelf ? "on" : "off";
+        write("data-bookshelf", shelf, () => {
+          root.setAttribute("data-bookshelf", shelf);
         });
       }
 

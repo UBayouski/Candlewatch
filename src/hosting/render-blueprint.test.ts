@@ -26,6 +26,7 @@ const CACHE_RULES: readonly (readonly [string, string])[] = [
   ["/assets/*", "public, max-age=31536000, immutable"],
   ["/", "no-cache"],
   ["/index.html", "no-cache"],
+  ["/og-image.png", "no-cache"],
 ];
 
 const SERVICE_KEYS = [
@@ -185,6 +186,10 @@ describe("render.yaml", () => {
     expect(headersFor(blueprint, "/")["Cache-Control"]).toBe("no-cache");
     expect(headersFor(blueprint, "/index.html")["Cache-Control"]).toBe("no-cache");
     expect(headersFor(blueprint, "/other")["Cache-Control"]).toBeUndefined();
+  });
+
+  it("revalidates the unhashed preview image instead of giving it the immutable cache (2026-11-28)", () => {
+    expect(headersFor(blueprint, "/og-image.png")["Cache-Control"]).toBe("no-cache");
   });
 
   it("never lets two rules set the same header for one path (R6.4)", () => {

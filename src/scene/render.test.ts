@@ -8,7 +8,7 @@ import { STRINGS } from "../strings";
 import { sceneModel } from "./model";
 import { createScene } from "./render";
 import type { SceneRoot } from "./render";
-import { ROOM_SVG } from "./room";
+import { DRIP_LIMITS, ROOM_SVG } from "./room";
 
 const T0 = 1_800_000_000_000;
 const MIN = MS_PER_MINUTE;
@@ -54,12 +54,14 @@ const PROPERTY_NAMES = [
   "--stub",
   "--light-radius",
   "--dawn",
-  "--cooling",
+  "--moon-x",
+  "--moon-y",
+  "--spider-level",
   "--flicker-lean",
   "--flicker-height",
   "--flicker-glow",
 ];
-const ATTRIBUTE_NAMES = ["data-phase", "data-flame", "data-animate-drips", "data-animate-smoke", "data-ease"];
+const ATTRIBUTE_NAMES = ["data-phase", "data-flame", "data-animate-drips", "data-animate-smoke", "data-ease", "data-ember"];
 
 describe("createScene", () => {
   it("builds the room, names it as an image and adds the scene class", () => {
@@ -77,7 +79,13 @@ describe("apply: what it writes", () => {
     const f = fakeRoot();
     const scene = createScene(f.root);
     scene.apply(model(lit(), T0 + 5 * MIN));
-    expect([...f.properties.keys()].sort()).toEqual([...PROPERTY_NAMES].sort());
+    // And each drip's full-length limit for both compositions (owner correction D, Batch 1 round 5: no typed attr()).
+    const drips = DRIP_LIMITS.flatMap((_, i) => [`--drip-${i + 1}-compact`, `--drip-${i + 1}-landscape`]);
+    expect([...f.properties.keys()].sort()).toEqual([...PROPERTY_NAMES, ...drips].sort());
+    DRIP_LIMITS.forEach(({ compact, landscape }, i) => {
+      expect(f.properties.get(`--drip-${i + 1}-compact`)).toBe(`${compact}px`);
+      expect(f.properties.get(`--drip-${i + 1}-landscape`)).toBe(`${landscape}px`);
+    });
     const written = [...f.attributes.keys()].filter((k) => k !== "role");
     expect(written.sort()).toEqual([...ATTRIBUTE_NAMES, "data-settled", "aria-label"].sort());
   });
@@ -87,14 +95,12 @@ describe("apply: what it writes", () => {
     const scene = createScene(f.root);
     scene.apply(model(lit(), T0));
     expect(f.properties.get("--wax-height")).toBe("1");
-    expect(f.properties.get("--cooling")).toBe("0");
     expect(f.attributes.get("data-phase")).toBe("lit");
     expect(f.attributes.get("data-flame")).toBe("steady");
     expect(f.attributes.get("data-ease")).toBe("true");
     const done = step(lit(), { type: "tick" }, T0 + 25 * MIN);
     const g = fakeRoot();
     createScene(g.root).apply(model(done, T0 + 26 * MIN));
-    expect(g.properties.get("--cooling")).toBe("1");
     expect(g.properties.get("--stub")).toBe("1");
     expect(g.attributes.get("data-flame")).toBe("smoke");
     const still = fakeRoot();
@@ -107,8 +113,22 @@ describe("apply: what it writes", () => {
   it("writes only custom properties, data attributes and the accessible name (R11.5)", () => {
     const f = fakeRoot();
     createScene(f.root).apply(model(lit(), T0));
-    for (const name of f.properties.keys()) expect(name).toMatch(/^--[a-z-]+$/);
+    for (const name of f.properties.keys()) expect(name).toMatch(/^--[a-z-]+$|^--drip-\d-(?:compact|landscape)$/);
     for (const name of f.attributes.keys()) expect(["role", "aria-label", "data-settled", ...ATTRIBUTE_NAMES]).toContain(name);
+  });
+
+  it("writes data-bookshelf only when the caller says, once per change (room-furniture R3.8)", () => {
+    const f = fakeRoot();
+    const scene = createScene(f.root);
+    scene.apply(model(lit(), T0), { labelSuffix: "0 distractions" });
+    expect(f.attributes.has("data-bookshelf")).toBe(false);
+    scene.apply(model(lit(), T0), { labelSuffix: "0 distractions", bookShelf: false });
+    expect(f.attributes.get("data-bookshelf")).toBe("off");
+    f.log.length = 0;
+    scene.apply(model(lit(), T0), { labelSuffix: "0 distractions", bookShelf: false });
+    expect(f.log.filter((entry) => JSON.stringify(entry).includes("data-bookshelf"))).toHaveLength(0);
+    scene.apply(model(lit(), T0), { labelSuffix: "0 distractions", bookShelf: true });
+    expect(f.attributes.get("data-bookshelf")).toBe("on");
   });
 
   it("an unchanged model writes nothing the second time except the settle flag", () => {
@@ -254,15 +274,60 @@ describe("apply: the label suffix (R10.1, R10.11, CR-S1)", () => {
   });
 });
 
+describe("the ember attribute (R11A.3, R11A.4)", () => {
+  const done = (): State => step(lit(), { type: "tick" }, T0 + 25 * MIN);
+
+  it("is on after a live change from lit to burned-out and stays on while burned-out", () => {
+    const f = fakeRoot();
+    const scene = createScene(f.root);
+    scene.apply(model(lit(), T0 + 24 * MIN));
+    expect(f.attributes.get("data-ember")).toBe("off");
+    scene.apply(model(done(), T0 + 25 * MIN));
+    expect(f.attributes.get("data-ember")).toBe("on");
+    scene.apply(model(done(), T0 + 26 * MIN));
+    expect(f.attributes.get("data-ember")).toBe("on");
+  });
+
+  it("is on after a paused to burned-out change seen in this page", () => {
+    const f = fakeRoot();
+    const scene = createScene(f.root);
+    scene.apply(model(step(lit(), { type: "pause" }, T0 + MIN), T0 + MIN));
+    scene.apply(model(done(), T0 + 25 * MIN));
+    expect(f.attributes.get("data-ember")).toBe("on");
+  });
+
+  it("is off when the first apply after a load is already burned-out (a reload), and stays off", () => {
+    const f = fakeRoot();
+    const scene = createScene(f.root);
+    scene.apply(model(done(), T0 + 25 * MIN));
+    expect(f.attributes.get("data-ember")).toBe("off");
+    scene.apply(model(done(), T0 + 26 * MIN));
+    expect(f.attributes.get("data-ember")).toBe("off");
+  });
+
+  it("is cleared by any other phase", () => {
+    const f = fakeRoot();
+    const scene = createScene(f.root);
+    scene.apply(model(lit(), T0));
+    scene.apply(model(done(), T0 + 25 * MIN));
+    scene.apply(model(lit(), T0 + 26 * MIN));
+    expect(f.attributes.get("data-ember")).toBe("off");
+  });
+});
+
 describe("render.ts keeps no logic of its own (R11.6)", () => {
   const code = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "render.ts"), "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\/\/.*$/gm, "");
 
   it("does not read the phase, the wax, the light, the dawn or the time from the model", () => {
-    for (const field of ["phase", "waxHeight", "lightRadius", "dawn", "drips", "stub", "cooling", "flickerLean"]) {
+    for (const field of ["waxHeight", "lightRadius", "dawn", "drips", "stub", "flickerLean"]) {
       expect(code, `model.${field}`).not.toMatch(new RegExp(`model\\.${field}\\b`));
     }
+  });
+
+  it("reads the phase only to remember it for the ember (R11A.4)", () => {
+    expect(code.match(/model\.phase/g)?.length).toBe(2);
   });
 
   it("reads the flame mode only to choose the accessible name (compare, remember, look up the string)", () => {

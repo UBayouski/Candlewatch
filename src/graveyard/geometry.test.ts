@@ -1,11 +1,12 @@
 // ghosts-and-graveyard R3.9, R4.10 to R4.13, R5.10, R5.11, R6.19 (design 3.4, Section 1, L1, L7 to L10 as amended by D14, D16, D18,
 // D19): the graveyard view's room-unit geometry.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { viewStep } from "./view";
 import { DOOR_RECT as UI_DOOR_RECT, FLOOR_UNITS, KEEP_CLEAR_COLUMN_UNITS, KEEP_CLEAR_WINDOW_UNITS, stageBox } from "../ui/layout";
 import {
   TEXT_LINE_H,
   CARD_BOUNDS,
-  CARD_RIM_PX,
   CARD_GAP,
   CARD_MAX,
   COUNT_LINE_Y,
@@ -17,7 +18,11 @@ import {
   PANEL_RECT,
   RING_CLEAR_PX,
   RING_PX,
+  BACK_CLEAR,
+  STAND,
   STONES_PER_ROW,
+  compositionFor,
+  shelfFrame,
   TEXT_GAP,
   dateLabelRect,
   moreRect,
@@ -36,6 +41,12 @@ const separation = (a: Rect, b: Rect): number => Math.max(a.x - right(b), b.x - 
 const PX = 0.6;
 const MIN_HIT_PX = 44;
 const line = (y: number): Rect => ({ x: 20, y, w: 560, h: TEXT_LINE_H });
+/**
+ * The return control's zone at its highest (shelfFrame: 80 by 40 at y 827.5) and the top of the band the stack must stay above. The Door
+ * (DOOR_RECT, 120 by 240 since room-furniture D1) is drawn in the room view only; in this view the return control stands in its place.
+ */
+const RETURN_ZONE: Rect = { x: 20, y: 827.5, w: 80, h: 40 };
+const STACK_LIMIT_Y = 805;
 
 const STONES: readonly Rect[] = Array.from({ length: 10 }, (_, i) => stoneRect(i));
 const STUBS: readonly Rect[] = [0, 1, 2].flatMap((r) => [0, 1, 2, 3].map((j) => stubRect(r, j)));
@@ -53,7 +64,7 @@ const TEXT: readonly [string, Rect][] = [
 
 describe("the constants of L1, L7 and L9 as amended by D14, D16, D18 and D19", () => {
   it("has the Door, the backdrop core and its fade, and the stone count", () => {
-    expect(DOOR_RECT).toEqual({ x: 20, y: 805, w: 80, h: 85 });
+    expect(DOOR_RECT).toEqual({ x: 20, y: 644, w: 120, h: 240 });
     expect(PANEL_RECT).toEqual({ x: 0, y: 205, w: 600, h: 695 });
     expect(bottom(PANEL_RECT)).toBe(FLOOR_UNITS);
     expect(PANEL_FADE).toBe(60);
@@ -67,7 +78,7 @@ describe("the constants of L1, L7 and L9 as amended by D14, D16, D18 and D19", (
     expect(EMPTY_LINE_Y).toEqual({ stones: 257, shelf: 505 });
     expect(CARD_MAX).toEqual({ w: 520, h: 240 });
     expect(CARD_BOUNDS).toEqual({ top: 215, bottom: 795, left: 20, right: 580 });
-    expect(CARD_GAP).toBe(17);
+    expect(CARD_GAP).toBe(8);
   });
 
   it("derives the 14-unit text gap from the ring at the smallest scale", () => {
@@ -91,7 +102,9 @@ describe("the constants of L1, L7 and L9 as amended by D14, D16, D18 and D19", (
       const y = 505 + 84 * r;
       expect(dateLabelRect(r)).toEqual({ x: 20, y, w: 80, h: 74 });
       [114, 198, 282, 366].forEach((x, j) => expect(stubRect(r, j), `stub ${r},${j}`).toEqual({ x, y, w: 74, h: 74 }));
-      expect(moreRect(r)).toEqual({ x: 454, y, w: 100, h: 74 });
+      expect(moreRect(r)).toEqual({ x: 467, y, w: 100, h: 74 });
+      // At least 12 units between the stand's right edge and the text (owner correction after deployment, 2026-11-26).
+      expect(moreRect(r).x - (STAND.x + STAND.w)).toBeGreaterThanOrEqual(12);
     }
   });
 
@@ -102,7 +115,7 @@ describe("the constants of L1, L7 and L9 as amended by D14, D16, D18 and D19", (
     expect(shelfRowY(0) - bottom(line(LABEL_Y.shelf))).toBe(14);
     expect(COUNT_LINE_Y.shelf - bottom(stubRect(2, 0))).toBe(14);
     expect(bottom(line(COUNT_LINE_Y.shelf))).toBe(789);
-    expect(DOOR_RECT.y - bottom(line(COUNT_LINE_Y.shelf))).toBe(16);
+    expect(STACK_LIMIT_Y - bottom(line(COUNT_LINE_Y.shelf))).toBe(16);
   });
 
   it("keeps every drawn item and text line inside x 20..580 and inside the backdrop's core", () => {
@@ -110,7 +123,7 @@ describe("the constants of L1, L7 and L9 as amended by D14, D16, D18 and D19", (
       expect(r.x).toBeGreaterThanOrEqual(20);
       expect(right(r)).toBeLessThanOrEqual(580);
       expect(r.y).toBeGreaterThanOrEqual(PANEL_RECT.y);
-      expect(bottom(r)).toBeLessThanOrEqual(DOOR_RECT.y);
+      expect(bottom(r)).toBeLessThanOrEqual(STACK_LIMIT_Y);
     }
   });
 });
@@ -124,7 +137,7 @@ describe("the focus ring clears every text line (D14, R6.19)", () => {
   ])("at %i x %i, every item's ring, grown by 6 px, keeps at least 2 px from every text line", (vw, vh) => {
     const { scale } = stageBox(vw, vh);
     const grow = RING_PX / scale;
-    for (const item of [...STONES, ...STUBS, DOOR_RECT]) {
+    for (const item of [...STONES, ...STUBS, RETURN_ZONE]) {
       const ring: Rect = { x: item.x - grow, y: item.y - grow, w: item.w + 2 * grow, h: item.h + 2 * grow };
       for (const [name, text] of TEXT) expect(separation(ring, text) * scale, `${JSON.stringify(item)} and ${name}`).toBeGreaterThanOrEqual(RING_CLEAR_PX - 1e-9);
     }
@@ -150,14 +163,14 @@ describe("hit sizes at 360 x 640 (R4.13)", () => {
 describe("the Door (R3.9, L1)", () => {
   it("lies in the left band, below y 300 and above the floor band", () => {
     expect(DOOR_RECT.x).toBeGreaterThanOrEqual(0);
-    expect(right(DOOR_RECT)).toBeLessThanOrEqual(110);
+    expect(right(DOOR_RECT)).toBeLessThanOrEqual(140);
     expect(DOOR_RECT.y).toBeGreaterThan(300);
-    expect(bottom(DOOR_RECT)).toBeLessThan(FLOOR_UNITS);
-    expect(FLOOR_UNITS - bottom(DOOR_RECT)).toBe(10);
+    // The foot stands on the top of the floor strip (y 884), 16 units above the floor line (owner correction after deployment, 2026-11-27).
+    expect(bottom(DOOR_RECT)).toBe(FLOOR_UNITS - 16);
   });
 
-  it("is clear of the candle column by 60 units (36 px, above the 6 px minimum)", () => {
-    expect(KEEP_CLEAR_COLUMN_UNITS.x - right(DOOR_RECT)).toBe(60);
+  it("is clear of the candle column by 20 units (12 px, above the 6 px minimum)", () => {
+    expect(KEEP_CLEAR_COLUMN_UNITS.x - right(DOOR_RECT)).toBe(20);
     expect(separation(DOOR_RECT, KEEP_CLEAR_COLUMN_UNITS) * PX).toBeGreaterThanOrEqual(6);
   });
 
@@ -169,25 +182,38 @@ describe("the Door (R3.9, L1)", () => {
     expect(DOOR_RECT).toEqual(UI_DOOR_RECT);
   });
 
-  it("measures 48 by 51 px at 360 x 640, at x 12 and y 503", () => {
+  it("measures 72 by 144 px at 360 x 640, at x 12 and y 406.4", () => {
     const { scale, ox, oy } = stageBox(360, 640);
     expect(scale).toBeCloseTo(0.6, 10);
-    expect([DOOR_RECT.w * scale, DOOR_RECT.h * scale]).toEqual([expect.closeTo(48, 6), expect.closeTo(51, 6)]);
+    expect([DOOR_RECT.w * scale, DOOR_RECT.h * scale]).toEqual([expect.closeTo(72, 6), expect.closeTo(144, 6)]);
     expect(ox + DOOR_RECT.x * scale).toBeCloseTo(12, 6);
-    expect(oy + DOOR_RECT.y * scale).toBeCloseTo(503, 6);
+    expect(oy + DOOR_RECT.y * scale).toBeCloseTo(406.4, 6);
   });
 });
 
-describe("placeCard (L10 as amended by D16, R5.10, R5.11)", () => {
-  const SHELF_LABEL = line(LABEL_Y.shelf);
-  const STONES_LABEL = line(LABEL_Y.stones);
+describe("placeCard (R2.16 as corrected after deployment, 2026-11-26)", () => {
   const FIVE_LINES = { w: 400, h: 128 }; // a card of 128 units
 
-  it("puts a stone's card below it, and a stub's card above it", () => {
-    expect(placeCard(stoneRect(0), FIVE_LINES).y).toBe(331 + 17);
-    expect(placeCard(stoneRect(5), FIVE_LINES).y).toBe(415 + 17);
-    expect(placeCard(stubRect(0, 0), FIVE_LINES).y).toBe(505 - 17 - 128);
-    expect(placeCard(stubRect(2, 0), FIVE_LINES).y).toBe(673 - 17 - 128);
+  it("puts a card 8 units below its item where that fits the bounds, else 8 units above it", () => {
+    expect(CARD_GAP).toBe(8);
+    expect(placeCard(stoneRect(0), FIVE_LINES).y).toBe(331 + 8);
+    expect(placeCard(stoneRect(5), FIVE_LINES).y).toBe(415 + 8);
+    // Row 0 of the shelf has room below (587 + 128 <= 795); rows 1 and 2 do not (671 + 128 > 795), so those go above.
+    expect(placeCard(stubRect(0, 0), FIVE_LINES).y).toBe(579 + 8);
+    expect(placeCard(stubRect(1, 0), FIVE_LINES).y).toBe(589 - 8 - 128);
+    expect(placeCard(stubRect(2, 0), FIVE_LINES).y).toBe(673 - 8 - 128);
+  });
+
+  it("starts below a stone's mound, not below its hit rectangle, when given the mound's lowest point", () => {
+    expect(placeCard(stoneRect(0), FIVE_LINES, CARD_BOUNDS, 345).y).toBe(345 + 8);
+  });
+
+  it("goes above when no room remains below, and is kept inside the vertical bounds when neither fits", () => {
+    const tall = { w: 300, h: 240 };
+    expect(placeCard(stubRect(0, 0), tall).y).toBe(505 - 8 - 240);
+    const none = placeCard({ x: 250, y: 300, w: 100, h: 74 }, tall, { top: 215, bottom: 500, left: 20, right: 580 });
+    expect(none.y).toBe(215);
+    expect(bottom(none)).toBeLessThanOrEqual(500);
   });
 
   it("sizes the card to its content, clamped to 520 by 240", () => {
@@ -195,23 +221,10 @@ describe("placeCard (L10 as amended by D16, R5.10, R5.11)", () => {
     expect(placeCard(stoneRect(0), { w: 900, h: 400 })).toMatchObject({ w: 520, h: 240 });
   });
 
-  it("keeps a second-row stone's card off the Shelf label when it fits above, and falls back to below when it does not", () => {
-    const short = { w: 300, h: 24 + 3 * 26 }; // 102: the intent on one line and two rows
-    const above = placeCard(stoneRect(5), short, SHELF_LABEL);
-    expect(above.y + above.h).toBe(341 - 17);
-    expect(separation(above, SHELF_LABEL)).toBeGreaterThan(0);
-    const tall = placeCard(stoneRect(5), { w: 300, h: 180 }, SHELF_LABEL);
-    expect(tall.y).toBe(415 + 17);
-  });
-
-  it("keeps a first-row stone's short card below it and clear of the Shelf label", () => {
-    const c = placeCard(stoneRect(2), { w: 300, h: 102 }, SHELF_LABEL);
-    expect(c.y).toBe(348);
-    expect(bottom(c)).toBeLessThanOrEqual(LABEL_Y.shelf);
-  });
-
-  it("never puts a stub's card on the Graveyard label", () => {
-    for (const stub of STUBS) expect(separation(placeCard(stub, CARD_MAX, STONES_LABEL), STONES_LABEL)).toBeGreaterThan(0);
+  it("does not move for labels: a second-row stone's tall card lies over the Shelf label", () => {
+    const c = placeCard(stoneRect(5), { w: 300, h: 180 });
+    expect(c.y).toBe(415 + 8);
+    expect(separation(c, line(LABEL_Y.shelf))).toBeLessThan(0);
   });
 
   it("centres the card on the item and clamps x to 20..580 - w", () => {
@@ -220,14 +233,14 @@ describe("placeCard (L10 as amended by D16, R5.10, R5.11)", () => {
     expect(placeCard({ x: 250, y: 257, w: 100, h: 74 }, { w: 200, h: 128 }).x).toBe(200);
   });
 
-  it("is 17 units from the item, its rim clear of the item's focus ring at every scale, and inside the bounds, for every item at the largest size", () => {
+  it("is 8 units from the item and inside the bounds, for every item at the largest size", () => {
     for (const item of [...STONES, ...STUBS]) {
       const card = placeCard(item, CARD_MAX);
-      expect(separation(card, item)).toBeGreaterThanOrEqual(17);
-      expect(separation(card, item) * MIN_SCALE).toBeGreaterThanOrEqual(RING_PX + CARD_RIM_PX);
+      expect(separation(card, item)).toBeCloseTo(8, 9);
       expect(card.y).toBeGreaterThanOrEqual(CARD_BOUNDS.top);
       expect(bottom(card)).toBeLessThanOrEqual(CARD_BOUNDS.bottom);
-      expect(bottom(card)).toBeLessThan(DOOR_RECT.y);
+      // The Door's wood is hidden in this view (R7.3); the card stays above the return control that stands in its place.
+      expect(bottom(card)).toBeLessThan(RETURN_ZONE.y);
     }
   });
 
@@ -243,5 +256,62 @@ describe("placeCard (L10 as amended by D16, R5.10, R5.11)", () => {
       expect(oy + c.y * scale).toBeGreaterThanOrEqual(0);
       expect(oy + bottom(c) * scale).toBeLessThanOrEqual(vh);
     }
+  });
+});
+
+describe("the \"+n more\" text keeps 12 units from the stand (owner correction after deployment, 2026-11-26)", () => {
+  const VIEWPORTS: readonly (readonly [number, number])[] = [[360, 640], [1470, 1390], [1280, 800], [1920, 1080], [3840, 2160], [2842, 1491], [640, 360], [844, 390]];
+  it.each(VIEWPORTS)("at %i x %i, in units and in CSS px, in the compact and the landscape composition alike", (vw, vh) => {
+    const comp = compositionFor(vw, vh);
+    for (let r = 0; r < 3; r++) {
+      const more = moreRect(r);
+      // The text starts at the left of its rectangle (graveyard.css), so the gap is the rectangle's distance from the stand.
+      const gapUnits = more.x - (STAND.x + STAND.w);
+      expect(gapUnits).toBeGreaterThanOrEqual(12);
+      expect(gapUnits * comp.scale).toBeGreaterThanOrEqual(12 * comp.scale);
+      // It stays inside the stage columns, and the landscape count line right of the stand starts after it.
+      expect(more.x + more.w).toBeLessThanOrEqual(600 - 20);
+    }
+    const frame = shelfFrame(5, comp, true, 3);
+    if (comp.landscape && frame.count.x > 114) expect(frame.count.x).toBeGreaterThanOrEqual(moreRect(0).x + moreRect(0).w);
+  });
+});
+
+describe("the return control stands where the Door stood (room-furniture R7)", () => {
+  const css = readFileSync(new URL("./graveyard.css", import.meta.url), "utf8");
+
+  it("keeps x 20 and 80 by 40 units, with y taken from shelfFrame, in the compact and the landscape composition", () => {
+    for (const [vw, vh] of [[360, 640], [1470, 1390], [1280, 800], [640, 360]] as const) {
+      const comp = compositionFor(vw, vh);
+      for (const days of [0, 1, 3]) {
+        const { back } = shelfFrame(5, comp, false, days);
+        expect([back.w, back.h], `${vw} x ${vh}`).toEqual([80, 40]);
+        if (!(comp.landscape && back.x !== DOOR_RECT.x)) expect(back.x).toBe(DOOR_RECT.x);
+        expect(bottom(back), `${vw} x ${vh}, ${days} days`).toBeLessThanOrEqual(FLOOR_UNITS - BACK_CLEAR);
+      }
+    }
+    expect(shelfFrame(0, compositionFor(360, 640), false, 0).back).toEqual({ x: 20, y: 827.5, w: 80, h: 40 });
+  });
+
+  it("lies inside the opaque backdrop, which hides the room's Door wood in this view (R7.3)", () => {
+    expect(PANEL_RECT.x).toBeLessThanOrEqual(DOOR_RECT.x);
+    expect(right(PANEL_RECT)).toBeGreaterThanOrEqual(right(DOOR_RECT));
+    expect(PANEL_RECT.y).toBeLessThanOrEqual(DOOR_RECT.y);
+    expect(bottom(PANEL_RECT)).toBeGreaterThanOrEqual(bottom(DOOR_RECT));
+    const { back } = shelfFrame(0, compositionFor(360, 640), false, 0);
+    expect(back.x).toBeGreaterThanOrEqual(PANEL_RECT.x);
+    expect(bottom(back)).toBeLessThanOrEqual(bottom(PANEL_RECT));
+  });
+
+  it("has a 44 CSS px target at 360 x 640: a 24 px face widened by the ::after box", () => {
+    expect(40 * PX).toBeLessThan(MIN_HIT_PX);
+    expect(css).toMatch(/\.back::after \{[^}]*width: max\(100%, 44px\);[^}]*height: max\(100%, 44px\);/);
+    expect(Math.max(80 * PX, MIN_HIT_PX)).toBeGreaterThanOrEqual(MIN_HIT_PX);
+    expect(Math.max(40 * PX, MIN_HIT_PX)).toBeGreaterThanOrEqual(MIN_HIT_PX);
+  });
+
+  it("returns focus to the Door button when the view is left", () => {
+    expect(viewStep("graveyard", { type: "leave" })).toEqual({ view: "room", focus: "door" });
+    expect(viewStep("graveyard", { type: "leave" })).toEqual({ view: "room", focus: "door" });
   });
 });

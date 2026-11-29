@@ -294,12 +294,12 @@ test.describe("E2: the time text", () => {
       try {
         const { page } = app;
         const colour = await page.evaluate(() => (getComputedStyle(document.querySelector("#time") as Element).color.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number));
-        const dawn = fixture.name === "burned-out";
-        const background = await paletteColour(page, dawn ? "--zone-bg-brightest" : "--zone-bg-darkest");
+        // R11A.1: the band keeps its rest colour in every phase, burned-out included.
+        const background = await paletteColour(page, "--zone-bg-darkest");
         const lt = luminance(colour);
         expect(lt, fixture.name).toBeGreaterThanOrEqual(0.7945 - 0.001);
         const ratio = (lt + 0.05) / (luminance(background) + 0.05);
-        expect(ratio, fixture.name).toBeGreaterThanOrEqual(dawn ? 7.5 : 15.8);
+        expect(ratio, fixture.name).toBeGreaterThanOrEqual(15.8);
       } finally {
         await app.close();
       }

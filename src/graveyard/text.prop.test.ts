@@ -7,6 +7,8 @@ import { spokenTime } from "../ui/format";
 import { formatCarvedDate, indexHistory } from "./days";
 import { PROP_PARAMS, arbDayKeyFn, arbEntry } from "./test-kit";
 import { cardLines, daysCountLine, itemName, moreText, stoneIntent, stonesCountLine } from "./text";
+import { ADVANCE, COMPACT, CRACK_CLEAR, CRACK_SHIFT, STONE_TEXT, clampIntent, compositionFor, crackBand, stoneCrack, crownTopBetween, DATE_EM, fitsOneLine, fitsText, stoneFace, stoneScale, stoneText, textWidth, wrapLines, writable } from "./geometry";
+import { stoneOutline } from "./place";
 
 describe("Feature: ghosts-and-graveyard, Property 3: The carved date comes from the end day", () => {
   it("is formatCarvedDate(dayKeyOf(endedAt)) in the Item name and on the card, with no time of day", () => {
@@ -177,6 +179,110 @@ describe("Feature: ghosts-and-graveyard, Property 18: The card text and the Item
         if (!a || !b) throw new Error("no item");
         expect(cardLines(a)).toEqual(cardLines(b));
         expect(itemName(a)).toBe(itemName(b));
+      }),
+      PROP_PARAMS,
+    );
+  });
+});
+
+// --- night-and-graveyard, Property 5 ---------------------------------------------------------------------------------
+
+
+/** Every k the layout uses (R2.1 as amended), the back and the front row, and an id of any characters. */
+const arbFace = fc.record({
+  id: fc.string({ minLength: 1, maxLength: 40 }),
+  k: fc.constantFrom(...new Set([1, 2, 3, 4, 5, 7].flatMap((n) => [stoneScale(n, compositionFor(1280, 800)), stoneScale(n, COMPACT)]))),
+  back: fc.boolean(),
+});
+const arbIntent = fc.oneof(fc.constant(STRINGS.graveyard.noIntent), fc.string({ maxLength: 100 }), fc.constantFrom("Read", "Task 12", "Finish the quarterly lighthouse inspection report"));
+
+describe("the compact glyph-width table decodes to the measured advances (owner correction 6, round 4)", () => {
+  it("gives every advance of Alegreya Sans 400 and 700 measured in Chromium, space to tilde", () => {
+    const measured = {
+      400: "165,256,280,516,428,824,694,166,288,306,374,480,229,307,229,287,528,344,455,412,481,418,470,417,474,470,229,229,480,480,480,331,825,578,537,520,646,482,434,600,684,268,310,547,416,789,683,635,520,639,555,472,490,626,564,893,594,528,528,288,287,288,424,450,389,462,514,385,518,461,303,487,520,242,265,456,247,800,516,491,509,510,323,370,319,510,423,674,435,427,412,288,314,288,480",
+      700: "151,264,354,549,450,854,711,205,295,300,383,480,229,304,229,284,521,360,471,431,503,432,483,432,493,483,229,229,480,480,480,340,844,600,579,517,655,509,456,598,696,295,335,584,433,797,695,643,553,649,590,498,503,638,587,903,623,558,547,295,284,295,441,444,389,481,523,385,526,472,329,500,533,261,285,495,263,807,529,494,518,519,348,384,338,522,445,698,461,447,424,295,307,295,480",
+    };
+    expect(ADVANCE[400]).toEqual(measured[400].split(",").map(Number));
+    expect(ADVANCE[700]).toEqual(measured[700].split(",").map(Number));
+  });
+});
+
+describe("the wrapped intent never lays out a third line (owner review, round 4)", () => {
+  it("shows the whole intent when two lines hold it, else its start ending in an ellipsis, on at most two lines", () => {
+    fc.assert(
+      fc.property(arbIntent, fc.double({ min: 60, max: 360, noNaN: true }), fc.double({ min: 15.75, max: 34.65, noNaN: true }), (intent, width, size) => {
+        const shown = clampIntent(intent, width, size);
+        const squash = (s: string): string => s.split(/\s+/).filter((w) => w !== "").join("");
+        if (shown === intent) return;
+        expect(shown.endsWith("…")).toBe(true);
+        expect(squash(intent).startsWith(squash(shown.slice(0, -1)))).toBe(true);
+        expect(wrapLines(shown, width, size)).toBeLessThanOrEqual(2);
+      }),
+      PROP_PARAMS,
+    );
+    expect(clampIntent("Finish the quarterly lighthouse inspection report", 110, 23.6)).toMatch(/^Finish the quarterly.*…$/);
+  });
+});
+
+describe("Feature: night-and-graveyard, Property 5: Stone text is centred and truncates only after the lines the face has room for", () => {
+  it("sizes the text so the longest word fits, breaks no word that fits, centres the block and keeps it inside the face", () => {
+    fc.assert(
+      fc.property(arbFace, arbIntent, ({ id, k, back }, intent) => {
+        const hit = { x: 0, y: 257, w: 100 * k, h: 74 * k };
+        const face = stoneFace(id, hit, back, k, intent);
+        const text = stoneText(face, intent);
+        const area = writable(face, text.f);
+        const eps = 1e-6;
+        const words = intent.split(/\s+/).filter((w) => w !== "");
+        const longest = Math.max(0, ...words.map((w) => textWidth(w, STONE_TEXT.intentSize)));
+        // Owner correction 1: f between 1 and k, the largest at which the longest word fits one line (or 1 when none does).
+        expect(text.f).toBeGreaterThanOrEqual(1 - eps);
+        expect(text.f).toBeLessThanOrEqual(k + eps);
+        if (text.f > 1 + eps) expect(longest * text.f).toBeLessThanOrEqual(area.w + 1e-3);
+        // R1.1 as amended: the block fits the writable area, centred top to bottom and left to right.
+        expect(fitsText(face, intent)).toBe(true);
+        const top = text.y - area.y, bottom = area.y + area.h - (text.y + text.h);
+        expect(Math.abs(top - bottom)).toBeLessThanOrEqual(2);
+        expect(top).toBeGreaterThanOrEqual(-eps);
+        expect(text.x).toBeCloseTo(face.rect.w - (text.x + text.w), 6);
+        expect(text.dateX).toBeCloseTo(face.rect.w - (text.dateX + text.dateW), 6);
+        expect(DATE_EM * STONE_TEXT.dateSize * text.f).toBeLessThanOrEqual(text.dateW + eps);
+        // R1.2: the date starts at least 6 units (times k) below the crown's outline at the date's ends.
+        const half = Math.min(face.rect.w / 2 - STONE_TEXT.dateSide * k, (DATE_EM * STONE_TEXT.dateSize * text.f) / 2);
+        const crown = crownTopBetween(stoneOutline(face), face.rect.w / 2 - half, face.rect.w / 2 + half);
+        expect(text.y - crown).toBeGreaterThanOrEqual(STONE_TEXT.top * k - eps);
+        // R1.3: an intent that fits one line at its size takes one line.
+        if (fitsOneLine(intent, area.w, STONE_TEXT.intentSize * text.f)) expect(text.lines).toBe(1);
+        // Never break inside a word unless that word alone is wider than the line at the smallest wrapped size.
+        const wide = words.some((w) => textWidth(w, STONE_TEXT.wrapSize) > area.w + eps);
+        expect(text.breakWord).toBe(text.lines === 2 && wide);
+        // R1.6: the placeholder shows in full: one line, or two lines that hold it at its size, and never broken inside a word.
+        if (intent === STRINGS.graveyard.noIntent) {
+          expect(text.breakWord).toBe(false);
+          expect(wrapLines(intent, area.w, text.size)).toBeLessThanOrEqual(text.lines);
+        }
+        expect(text.y + text.h).toBeLessThanOrEqual(face.rect.h - STONE_TEXT.bottom * k + eps);
+        // The fitted face stays inside its hit rectangle.
+        expect(face.rect.y).toBeGreaterThanOrEqual(hit.y - eps);
+        expect(face.rect.y + face.rect.h).toBeLessThanOrEqual(hit.y + hit.h + eps);
+        // Owner correction, Batch 1 round 6: no crack crosses or touches the date or the name. With the face texture's shift, its box
+        // ends at least 2 units above the date's glyphs (20f text on an 18f line stands 1f above the line box), and the intent lies
+        // below the date; it stays inside the face, below the crown's edge across its width.
+        const crack = stoneCrack(face, text);
+        if (face.crown === 2) expect(crack).toBeNull();
+        if (crack !== null) {
+          // Above the glyphs or below them, 2 units clear, whatever the texture's shift (0 to CRACK_SHIFT units down).
+          const [glyphTop, glyphBottom] = crackBand(text);
+          for (const shift of [0, CRACK_SHIFT]) {
+            const y0 = crack.y + shift, y1 = crack.y + crack.h + shift;
+            expect(Math.max(glyphTop - y1, y0 - glyphBottom), `crack ${JSON.stringify(crack)} shift ${shift}`).toBeGreaterThanOrEqual(CRACK_CLEAR - eps);
+          }
+          expect(crack.y + crack.h + CRACK_SHIFT).toBeLessThanOrEqual(face.rect.h + eps);
+          expect(crack.y).toBeGreaterThanOrEqual(crownTopBetween(stoneOutline(face), crack.x, crack.x + crack.w) - eps);
+          expect(crack.x).toBeGreaterThanOrEqual(-eps);
+          expect(crack.x + crack.w).toBeLessThanOrEqual(face.rect.w + eps);
+          expect(crack.h).toBeGreaterThan(0);
+        }
       }),
       PROP_PARAMS,
     );

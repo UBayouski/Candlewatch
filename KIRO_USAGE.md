@@ -550,6 +550,7 @@ A running log of how Kiro was used to build Candlewatch, for the hackathon write
 - **Judgement calls.** `Indexed.index` stays the position in the whole history (not in the stone or stub subset), via `indexHistory` and `groupIndexed` in `days.ts`, so ids are unique across stones and stubs (R2.8). `formatCarvedDate` checks only the month, as the design says. The test-kit repeats `{ S: 10, D: 3, K: 4 }` and `visible.test.ts` asserts it equals `DEFAULT_LIMITS`. The ghost layer draws nothing in the graveyard view (design 4.1), so the ghost cells overlapping the panel's x range is not a conflict.
 - **Counts, `npm run verify` as one command, exit 0.** Check clean. Unit: 78 files, 1139 tests (start of the spec: 52 files, 817 tests; `src/ghosts` 6 files, 80 tests; `src/graveyard` 20 files, 242 tests; 11 property files). E2E: 258 passed, 7 skipped (the live-URL checks), unchanged.
 - **Not done on purpose:** no commit, no deploy; the DOM layers, the scene label suffix and the wiring (batch 3) are next.
+
 ## 2026-11-11 - ghosts-and-graveyard batch 3: the DOM layers and the wiring (tasks 13 to 17, checkpoint 18)
 - **Surface:** Kiro IDE, with sub-agents for the DOM layer. Kiro ran `npm run check`, the whole unit suite and the e2e suite itself after each wave.
 - **What was built (tasks 13 to 17).** 13.1 `Scene.apply(model, extra?)`: the scene label is the flame's name plus the distraction count in words. 14.1 `src/ghosts/layer.ts`, `ghosts.css` and `silhouette.ts`: one ghost per distraction in 12 slots, the Overflow_Mark, still silhouettes under reduced motion. 15.1 `src/graveyard/day-key.ts` (`localDayKey`, the only file that reads local date parts). 15.2 and 15.3 `view-dom.ts`, `plan.ts`, `tap-guard.ts` and `graveyard.css`: the Door, the shut door, the two groups, the return control and the details card. 16.1 `main.ts` and `src/ui/index.ts` wiring: the view is UI state (`room` or `graveyard`, never stored), announced once through the live region on open and on leave, and focus moves in the same frame. 16.2 a hand check in the browser. 17.1 `src/strings.test.ts` checks that every `count`, `ghosts` and `graveyard` key is used, that every key used exists, that no sentence-like literal sits in the new folders, and that the trademarked word is absent.
@@ -557,6 +558,7 @@ A running log of how Kiro was used to build Candlewatch, for the hackathon write
 - **Hand check (16.2).** `g` opens the view, a stone shows with its card on focus, Escape ends with focus on the Door. The Escape order (first hides the card, second leaves) was not settled by hand; task 21.1 tests it.
 - **Counts, `npm run verify`, exit 1 on e2e only.** Check clean. Unit: 82 files, 1177 tests, all pass. E2E: 247 passed, 11 failed, 7 skipped. The 11 failures are the cases task 19.2 fixes: `controls-a11y.spec.ts:158` E4 Tab order (phone and desktop; the Door is now a stop between Light and Settings), `controls-a11y.spec.ts:373` E6 "the scene's label never contains a digit" (the label now carries the count), and `scene.spec.ts:37` "each state sets the custom properties and attributes it should" for idle, lit-start, lit-half, lit-last-minute, paused, burned-out, burned-out-after-break and snuffed (the expected label lacks the count).
 - **Not done on purpose:** no commit, no deploy; screenshots are retaken in task 26.
+
 ## 2026-11-11 - ghosts-and-graveyard batch 4: the e2e race, the browser tests, the look of the graveyard, the screenshots (tasks 19 to 26)
 - **Surface:** Kiro IDE. Probes, fixes, specs and screenshot checks directly in the main session, without sub-agents; every fault check and every screenshot opened in this session.
 - **The e2e race.** Cause: `openApp`, `openScene` and `headers-local.spec.ts` installed the clock 5 s before the target time and let it run during the page load; a load over 4.9 s left `clock.pauseAt(now - 100)` in the past ("Cannot fast-forward to the past"). Reading Playwright's clock showed a second effect: each clock call is logged with the server's wall time and replayed in the page, so any wall time between installing and pausing shifts the 16 ms frame grid (which is why a first attempt changed the reduced-motion wax comparison). Fix: `pauseAt` is the first clock call, so the page loads at exactly `now - 5000` with ticks at 0, then `runFor(5040)` plays every timer and frame forward to `now + 40`. Proof: a probe of 30 readings (every fixture's scene properties, time text, label, clock and live log) is identical before and after; with the app script held back 6 s the old setup throws and the new one draws the same frame. Five full e2e runs in a row: 260 passed, 7 skipped, each time. No retries, no worker change.
@@ -570,6 +572,7 @@ A running log of how Kiro was used to build Candlewatch, for the hackathon write
   - `graveyard-card-touch-desktop`, `-phone`: the first Stub tapped, no highlight, its card above it covering the "Shelf" label entirely (no sliver at the corner), the stub's own colours unchanged.
 - **Counts, `npm run verify` as one command, exit 0.** Check clean. Unit: 82 files, 1200 tests (1177 before). E2E: 348 passed, 7 skipped (260 passed before; the 7 are the live-URL groups).
 - **Not done on purpose:** no commit, no deploy; task 27 (the costume review) is left for the owner.
+
 ## 2026-11-11 - ghosts-and-graveyard task 27: changes after the first costume-review pass (task left unticked)
 - **Surface:** Kiro IDE. The review itself was run by the owner in the Kiro CLI; its first pass is recorded in design D12.
 - **The first pass.** Rule 1 FAIL on one finding; rules 2 and 3 PASS with advisories. What was done, per item:
@@ -588,6 +591,7 @@ A running log of how Kiro was used to build Candlewatch, for the hackathon write
   - `graveyard-card-touch-desktop`, `-phone`: the first Stub ringed by the marker, its card below it over the next day's row, both labels uncovered.
 - **Counts, `npm run verify` as one command, exit 0.** Unit: 83 files, 1210 tests (82 and 1200 before). E2E: 350 passed, 7 skipped (348 before).
 - **Not done on purpose:** no commit, no deploy; task 27 unticked for the second pass.
+
 ## 2026-11-11 - ghosts-and-graveyard: the implementation, closed (tasks 27 and 28)
 - **Surface:** Kiro IDE throughout; task 1 (the change requests to `controls-and-access`) partly in the Kiro CLI, where that spec's own work ran in the same tree. Parallel sub-agents did the pure modules, the purity scans and the DOM layer of batches 2 and 3; every check, mutation and screenshot was run or opened in the main session. The two costume reviews were run by the owner with `kiro-cli chat --agent costume-reviewer`.
 - **What was built.** `src/ghosts/`: `slots.ts`, `visible.ts`, `label.ts`, `silhouette.ts` (pure), `layer.ts` and `ghosts.css` (one SVG above the scene: one ghost per distraction, the newest 12 with their sizes, a "+n" mark, a slow drift, a still version). `src/graveyard/`: `days.ts`, `visible.ts`, `text.ts`, `geometry.ts`, `focus.ts`, `card.ts`, `view.ts`, `keys.ts`, `plan.ts`, `tap-guard.ts`, `day-key.ts` (pure), `view-dom.ts` and `graveyard.css` (the Door, the Graveyard of stones, the Shelf of stubs, the details card with its marker, roving focus, tap and hover). Changes elsewhere: the scene's label suffix (`Scene.apply(model, { labelSuffix })`), `view` in the interface's key map and view model, `announce` on the interface, the Door and ghost-cell keep-clear rectangles in `src/ui/layout.ts`, the tap highlight off for every control, the wiring in `main.ts` (the graveyard root inside `#ui`, before the zone), the strings. Tests: 25 unit and property files in the two folders, 4 e2e specs and a fixture file, 18 new screenshot cases. Design decisions D1 to D23.
@@ -599,6 +603,7 @@ A running log of how Kiro was used to build Candlewatch, for the hackathon write
 - **Steering and README.** `structure.md` lists `src/ghosts/` and `src/graveyard/` file by file, the new e2e specs and fixtures, the import boundaries and the e2e clock rule. `tech.md`: the ghosts are their own layer, the label suffix, the Door and view, the clock setup, how tests hide a page. `scene.md`: the ghost layer, the Door, the 3:1 rule for state-carrying graphics, the label's count. README: status, the 59 screenshots, the specs line and the reviewer line.
 - **Final counts, `npm run verify` as one command, exit 0.** Check clean. Unit: 83 files, 1210 tests (spec start: 52 files, 817 tests). E2E: 350 passed, 7 skipped (spec start: 258 passed, 7 skipped; the 7 are the live-URL groups). Every `fc.assert` (147) runs through `PROP_PARAMS`; the only literal run counts are four `fc.sample` coverage guards and one property raised to 1500; no `only` or `todo`, and the only skips are the three conditional live-URL ones.
 - **Not done on purpose:** no commit, no deploy.
+
 ## 2026-11-11 - sound-and-title batch 1: the pure modules (tasks 1 to 5)
 - **Surface:** Kiro IDE, one session, no sub-agents. Starting counts confirmed before any change: 83 unit files, 1210 tests; 350 e2e passed, 7 skipped.
 - **Step 0, before task 1.** The spec was written before `ghosts-and-graveyard` was built. Eleven mismatches with the code were corrected in this spec's design and tasks only, and listed in its Decision D34: the strings groups that already exist, `NOT_THIS_SPEC` already holding `count`, `ghosts` and `graveyard`, the ghosts strings check that forces the four new card keys into the same task as their caller (moved from task 15.1 to 16.3), the card's two-column, content-sized layout, the real names of the tests that quote the old wording, CR13 having nothing left to change, the e2e clock that now starts paused at the load instant, how tests hide a page, the 59 screenshots, the new lines of `main.ts`, and `formatCarvedDate` validating only the month. No code and no other spec's document changed in that step.
@@ -608,6 +613,7 @@ A running log of how Kiro was used to build Candlewatch, for the hackathon write
 - **Screenshots and costume review:** none yet.
 - **Counts, `npm run verify` as one command, exit 0.** Unit: 94 files, 1337 tests (83 and 1210 before). E2E: 350 passed, 7 skipped (unchanged). Every new `fc.assert` (11) ends with `PROP_PARAMS`, no literal run count, no `skip`, `only` or `todo`.
 - **Not done on purpose:** no commit, no deploy.
+
 ## 2026-11-11 - sound-and-title batch 2: the effect modules and their fakes (tasks 6 to 12)
 - **Surface:** Kiro IDE, the same session as batch 1, no sub-agents.
 - **What was built.** `src/audio/audio-player.ts` (the `*Like` interfaces, the locked, unlocked and failed states, the six rules of `play` with the one held request of D19, a gain node per Cue, the 30 ms fade with a stop at 35 ms, an idempotent release, `browserAudioFactory`), `src/audio/gesture.ts` (three capture listeners, one handler, disarm in the same dispatch), `src/page/title-adapter.ts` (writes only changes, never throws), `src/page/hidden-tick.ts` (the `armId` guard, every delay from `nextWakeMs`, only `tick`, D27) and `src/after-step.ts` (four steps in a fixed order, each in its own `try`). Test-only: `src/audio/fake-audio-context.ts` (records nodes and calls, evaluates the gain ramps, fires `onended` on `advance`, tells which Cue sounds), `src/page/fake-timer.ts` (with a mode where `cancel` is ignored, as a browser task already queued) and the extra-tick runners in the page test-kit. Each has unit tests; the two purity scans now cover the effect files and every shipped file of `src/`. Nothing in `main.ts`, `src/ui/`, `src/scene/`, `src/ghosts/` or `src/graveyard/` changed, and no shipped file imports the new modules (checked by a search), so the page looks and sounds as before.
@@ -616,6 +622,7 @@ A running log of how Kiro was used to build Candlewatch, for the hackathon write
 - **Screenshots and costume review:** none yet.
 - **Counts, `npm run verify` as one command, exit 0.** Unit: 105 files, 1472 tests (94 and 1337 after batch 1). E2E: 350 passed, 7 skipped (unchanged). Every new `fc.assert` (9; 20 in this spec) ends with `PROP_PARAMS`, no literal run count, no `skip`, `only` or `todo`.
 - **Not done on purpose:** no commit, no deploy, task 13 not started.
+
 ## 2026-11-13 - sound-and-title batch 3: the wiring, the change requests, the final wording (tasks 13 to 18)
 - **Surface:** Kiro CLI (`kiro-cli chat`), one session, no sub-agents. Starting counts confirmed before any change: `npm run verify` exit 0, 105 unit files, 1472 tests; 350 e2e passed, 7 skipped; `src/graveyard/days.ts` and `text.ts` present, so the tasks marked "Requires the ghosts-and-graveyard build" ran.
 - **What was built.** Task 13: the eleven `main.ts` edits of design 3.9 on top of the ghosts-and-graveyard version (settings loaded first, `player` and `armFirstGesture` before any control exists, `titleAdapter`, the `reload` step with one title write and no Cue, `hidden`, `afterStep`, `dispatch` calling `afterStep` last, `onSettings` calling `player.setSound` before `save`); `src/wiring-order.test.ts` (4 tests, a static scan of `main.ts`). No e2e case had to change. Task 14: change requests CR1 to CR6, CR9, CR13 and CR14 applied as notes "Amended by sound-and-title task 14.x" in the `controls-and-access`, `candle-scene` and `ghosts-and-graveyard` documents (CR13: all six ghosts tasks were already `[x]`, so none was reopened); nothing under `.kiro/specs/room-art/` touched. Task 15: the ten final values in `src/strings.ts` and the literals in `src/graveyard/text.test.ts`, `plan.test.ts` and `e2e/graveyard-a11y.spec.ts` that quoted the old ones. Task 16: `formatCarvedDate` made total (it had accepted day 00, day 32 and 2026-02-30; it takes `string | null | undefined`), P11, and the four card keys with their caller `firstLine` in `cardLines` (`Here lies "…"` for a stone, `Burned to the end: …` for a stub, `an unnamed watch` without quotes). Task 17: 12 strings tests (every key used, no timer word or trademark, a 37-row placeholder table with a filler check, state-line length and full stop, no `!`, the card and title forms through the real code, `scene` and `time` locked, months). README: "No sound yet" and the Status line now describe the three cues and the title countdown.
@@ -1260,3 +1267,329 @@ element.
 - **Screenshots:** Ten were retaken and opened: graveyard-card-keyboard-desktop.png, graveyard-card-keyboard-phone.png, graveyard-card-touch-desktop.png, graveyard-card-touch-phone.png, graveyard-large-desktop-reduced.png, graveyard-large-desktop.png, graveyard-large-phone.png, graveyard-large-wide.png, graveyard-small-desktop.png and graveyard-small-phone.png. The gallery stays at 62 files.
 - **Costume review (task 11):** The Kiro CLI costume review returned PASS for the graveyard and PASS for the whole costume across all four batches. It confirmed that inscriptions fit and that the weathering is consistent in the desktop and wide pictures. Contrast was checked separately by the automated tests.
 - **Boundary:** Task 11 is complete.
+
+## 2026-11-25 - night-and-graveyard: requirements written
+
+- **Surface:** Kiro IDE, spec workflow (clarify, then requirements), one sub-agent per phase.
+- **What was asked:** Eleven visual items in priority order, as three batches that can each ship alone, because the app is entered in a contest judged on its interface and the room and the graveyard looked sparse: tombstone text, graveyard sizing and layout, the lighthouse lamp and beam, moon, stars and a falling star, daylight, grass movement, candle drips and dish seating, the window and its moon, the Door, a room shelf, and the wall stripes.
+- **What was done.** New spec folder `.kiro/specs/night-and-graveyard/` with `requirements.md`, `.config.kiro` and `tasks.meta.json`. Batch 1 is the candle (drips and dish seating) and the graveyard scene (stone text, stone scale and layout, the shelf as a stand, a smaller labelled return control, a composed empty graveyard). Batch 2 is the graveyard sky and light (lamp and beam, faint background stars plus one bright state star per session burned to the end today capped at 12, the falling star, the dawn glow while the phase is burned-out, grass under the beam). Batch 3 is the room (a larger window with a moon, a door in the wall, a wall shelf of today's stubs, the wall stripes). R12 and R13 hold the costume, motion and accessibility rules and the budgets: 150 000 raw JS+CSS bytes and 480 maximum-content elements, GPU median 17.5 ms and p95 25 ms in the lit room and in the graveyard with the beam sweeping.
+- **Owner decision taken in clarify.** The dawn glow is a low sun and horizon glow under a dark upper sky, so the stars, moon, lamp beam and falling star stay readable above it. After the owner review it follows the room's dawn (phase burned-out), not the break. The falling star plays once on the first graveyard opening after a newly completed session, including while the dawn shows.
+- **Kiro's proposals:** The graveyard moon's phase shows how many of the last 7 days had a session burned to the end. Stones scale from at least 2.0 for one stone down to 1.0 for seven to ten, and spread over at least 60% of the visible width on landscape. The lighthouse moves into view at 360 × 640. "Falling star already played" is kept in memory only.
+- **Supersedes:** R3.10 overrides visual-polish R4.6, which kept the lighthouse unchanged.
+- **Expected cost:** about +14.6 kB and +43 elements: 133 400 bytes and 420 elements after batch 1, 139 000 and 431 after batch 2, 143 700 and 451 after batch 3, against the 150 000-byte and 480-element ceilings. Work stops and reports if a checkpoint passes 145 000 bytes or 465 elements.
+- **Owner review:** six changes to the requirements.
+  1. Stars: faint background stars stay as one still path; one bright state star per session burned to the end today, capped at 12; the falling star ends at today's newest state star.
+  2. Lamp: lit and sweeping unless the last session was let go dark (empty history or a burned-out last entry lights it).
+  3. Dawn glow: shows while the phase is burned-out, as the room's dawn does, not during the break; Q1 closed.
+  4. Batch order: R7 moves to the front of batch 1; batch 3 is R8 to R11.
+  5. Compact fallback: if P1 and P2 cannot hold their minima at 360 × 640 or 1470 × 1390, stop and report; allowed fallbacks are to omit the room shelf, then shrink the Door toward 120 units high.
+  6. Corrections: the stale sound-and-title statements removed; a new R2.14 for a composed empty graveyard.
+- **Open questions** are listed in the file (the falling star after a reload while the phase is burned-out, the two moon states and the star cap for the costume review, `BRIEF.md` not edited, the return label's wording).
+- **Not done on purpose:** no `design.md` or `tasks.md` (waiting for the owner's review of the requirements), no code change, no tests run, no git commands.
+- **What was changed by hand:** Nothing. The decisions came from the owner.
+
+## 2026-11-25 - night-and-graveyard: design written
+
+- **Surface:** Kiro IDE, spec workflow, with sub-agents for the wall-stripe investigation, the ghost placement solve, the design writing and the costume review.
+- **What was asked:** write `design.md` only, with decisions D1 to D9 in concrete numbers, a costume review of the two moon proposals and the star cap now, a ghost placement solve for the new window, Door and room shelf at all five reference viewports, the cause of the R11 wall stripes, and a per-batch cost against the 145 000-byte and 465-element stop-and-report thresholds. Owner answers taken in: Q2 and Q5 defaults, Q6 "Back to the room" (it already is `STRINGS.graveyard.back`, so no new key).
+- **Wall stripes (R11):** found in Chromium at 1920 × 1080 and 3840 × 2160. Stone joints of non-adjacent courses line up within a few units, and the one 960-unit wall pattern repeats them (`src/scene/setting.ts`, `build()`, which only staggers adjacent courses). Hiding the stone pattern removes the columns; the veil, edge shade and night layer do not cause them. Fix: one added check that keeps every course 12 units from all earlier ones, which cuts the worst aligned-joint column from 40.1% to 15.1% of the tile height. It re-rolls the wall, so every wall screenshot and the seed-pinned room-art numbers must be re-measured.
+- **Ghost placement:** a copy of the real guards and packing check, validated against today's minima, ran with the new window frame {10, 44, 152, 172}, Door {20, 750, 75, 150} and room shelf. Every reference viewport keeps the recorded minima (compact pair 4, guard 3, inset 1; landscape pair 8, guard 1, inset 1, triple span 73 and 70). Landscape slot 0 moves to (385, 80) and the five phone left-column anchors re-stack above the taller Door. **No compact fallback is needed.** P1 and P2 against the edited source are the first task of batch 3.
+- **Costume review (paper, nothing built):** all three proposals ACCEPTED with conditions. Graveyard moon phase: fix a daylight-saving bug in the 7-day count (step back by calendar day), give the count a text equivalent, check the 8 phases at 1x on the phone. Window moon as a second progress indicator: accepted, with a blue-white disc (`#dfe6f2`) so it is not taken for wax, positions written only on change, glow kept inside the pane; its fallback also passes. Star cap of 12: accepted because the shelf's "+n more" keeps the exact count; the background stars are justified as sky surface and raised to radius 1.3 and opacity 0.065 (1.6 to 1.9:1) so they do not vanish on the phone. Advisories folded in: the beam is clipped to the sky so it lights no still setting, a moonlit rim on the tower (`#8fa0c4`, 4.3:1 or more) so the dark lamp still reads, corrected contrast arithmetic.
+- **Corrections made before the review:** the first draft said the graveyard cannot draw outside its 600-unit box (it can: the Place is `overflow: visible`) and placed the stand twice; it said a snuffed session keeps its progress for the window moon (`waxFraction` returns 0 for snuffed, so the moon shows at the start of its arc); and `initialPlayedKey` took only the history although R4.7 keys on the restored phase. The design's correctness properties were renumbered to the requirements' P1 to P9.
+- **Expected cost:** 133 351 bytes and 420 elements after batch 1, 139 301 and 433 after batch 2, 144 001 and 453 after batch 3. That leaves 999 bytes and 12 elements under the stop-and-report line, so the batch 3 checkpoint must report its measured total before its last task is accepted.
+- **Open points for the owner:** a hidden moon sentence on the graveyard group may need a requirements change (R12.6 keeps descriptions as today); R4.1's wording says the background stars are lit by the sky and moon, the review calls them sky surface; whether to relax R4.1's contrast band if the empty graveyard still looks empty at 1x on the phone; a larger disc or fewer phases if two moon phases cannot be told apart.
+- **Not done on purpose:** no `tasks.md`, no code change, no tests run, no git commands. Temporary files of the investigations were deleted; one left behind by a cancelled run (`src/ghosts/zz-solve.tmp.test.ts`) was found and deleted.
+- **What was changed by hand:** Nothing. The decisions came from the owner.
+
+## 2026-11-25 - night-and-graveyard: design corrections and tasks written
+
+- **Surface:** Kiro IDE, spec workflow, with sub-agents for the design edits and the task plan.
+- **What was asked:** apply the owner's correction to D1 (no layout rule for 2 to 4 stones) and four answers to the design's open points, then write `tasks.md` and stop for review. No code.
+- **D1 correction:** for 2 to 4 stones, compact uses one row for 2 (k 1.7) and 3 (k 1.6) and two rows of two for 4 (k 1.6), because one row of four cannot meet the 1.6 floor in 560 units; landscape centres one row and caps the gap between neighbours at one stone width. R2.4's spread rule now applies from 5 stones, and a new R2.15 holds the compact rule. Property 4 and the screenshot list gained the 2, 3 and 4 cases (`graveyard-three-phone.png`, `graveyard-three-desktop.png`).
+- **Defects found while correcting D1, also fixed:** one stone alone overlapped the Graveyard label line (now top at y 251, centred), the rows for 5 to 10 stones could overlap and the old 110-unit pitch did not fit wider stones (now a 20-unit row gap, a computed pitch, and per-stone offsets clamped so a gap never falls below 4 units), and a row of two at 5 stones sat at opposite column edges (gap now capped at one stone width, the same rule the owner set for 2 to 4).
+- **Owner answers applied:** the moon's text equivalent is allowed as one added hidden sentence (R12.6 amended); R4.1 calls the background stars sky surface; the background-star contrast band is not relaxed now and the batch 2 checkpoint shows the owner the empty graveyard at 1x on the phone; if two moon phases cannot be told apart, the disc grows first and only then the moon drops to five phases (R4.10).
+- **tasks.md:** 18 tasks in three batches (R7, R1, R2; R3 to R6; R8 to R11) and a close, each batch ending in one checkpoint and shippable alone. Batch 3 starts with the ghost placement checks the design left open; the wall fix retakes every screenshot that shows the wall; the batch 3 checkpoint reports its measured bytes before its last task is accepted. The final inventory is planned at 83 screenshots.
+- **Fixed by Kiro after the task plan was written:** the dependency graph left out the three checkpoint tasks, so batch 2 could have started before the batch 1 checkpoint; two tasks that edit the same test file ran in one wave; and the batch 1 checkpoint skipped the controls and ghost screenshots although the new drips and dish show in every room frame. All three were corrected.
+- **For the owner to confirm:** the names of the new captures, which the design described only in words; the spec validator asks for a `## Notes` section in `tasks.md`, which visual-polish does not have either.
+- **Not done on purpose:** no code change, no tests run, no git commands.
+- **What was changed by hand:** Nothing. The decisions came from the owner.
+
+## 2026-11-25 - night-and-graveyard: Batch 1 started, stopped on four design numbers
+
+- **Surface:** Kiro IDE, spec task execution (no sub-agents; Playwright through the shell).
+- **What was asked:** run Batch 1 of `tasks.md` (tasks 1 to 4) in dependency order, stop at the task 4 checkpoint, and stop and report if a design number does not work on screen instead of lowering a minimum.
+- **Built:** the drips start on the rim ellipse (`RIM`, `BODY_X`, `rimTopAt`) and stay inside the wax, with P7 in `src/scene/room.prop.test.ts`; a deeper landscape near rim and a new compact near rim; `e2e/night-candle.spec.ts` records the 1x measurements at the five reference viewports; the byte and element ceilings were raised to 150 000 and 480 (R13.2, R13.3).
+- **Stopped, for the owner:** (1) R7.5's 10 px near rim at 1280 × 800 does not fit inside R7.7's floors (54.6% visible wax and 8 px of table below the dish leave 9.6 px); built at 8.5 px. (2) R7.9's 1.5:1 needs a rim colour brighter than the room-art setting ceiling (`#566683`); measured 1.43 to 1.59:1 on landscape and 1.18 to 1.25:1 on compact. (3) D2's Writable area is shorter than its 42-unit text block on 72% of stone faces (every crown-1 face), so task 2 was not started. (4) D1's stand cannot hold the stubs (tiers 110 wide or 48 apart, a stub 74 units at scale 0.6), so tasks 3.1 and 3.2 were not started.
+- **Measured:** `npm run verify` 1 562 of 1 562 unit tests pass; Playwright 604 passed, 9 skipped, 4 failed (the R7.5 and R7.9 checks of `night-candle.spec.ts`). 129 659 raw JS and CSS bytes; 411 maximum-content elements (205 scene, 78 ghosts, 128 Place).
+- **Not done on purpose:** tasks 2, 3 and 4 (no screenshot retake, no GPU timing, no costume review), no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-25 - night-and-graveyard: Batch 1 to the checkpoint, on the owner's four decisions
+
+- **Surface:** Kiro IDE, spec task execution, with the `costume-reviewer` sub-agent at the checkpoint.
+- **What was asked:** apply the owner's decisions on the four Batch 1 blockers (a 14 px near rim with the visible-wax floor relaxed to 53.0%, contrast by darker neighbours, stone text fitted by lowering crowns, the stand as a frame around the unchanged stub grid below the stones), make the short matching edits to `requirements.md` and `design.md` (D1, D2, D5), and run Batch 1 to the task 4 checkpoint.
+- **Built:** the deeper landscape and compact dish (15.2 px and 12.4 px near rims, recess, contact shadow; no new token); the stone text (centred, writable area from the crown at the date's ends, 3 134 of 10 000 faces flattened); the layout (k(n), centred groups, two rows from five stones with clamped offsets, the landscape spread over the whole field, the stand frame, the 80 × 40 return control with its label); P4, P5 and P7; `e2e/night-candle.spec.ts`, `e2e/night-graveyard.spec.ts`; 8 new captures, 70 screenshots in all.
+- **Found and fixed on the way:** the first row at y 251 put the focus ring within 2 px of the Graveyard label at 360 × 640 (now 257, so compact n = 4 takes k 1.45); the ten-stone Count_Line needed to move below the rows for the mound clearance; a card could cut a label it reached while lengthening; `placeCard`'s push loop could hang in floating point (found at 1470 × 1390); the compact wax foot showed below a near rim that stopped short of the floor line; the widest date did not fit the narrowest face until the date line got its own insets.
+- **Measured:** 1 566 of 1 566 unit tests; Playwright 656 passed, 9 skipped, 1 failed (R1.6). 135 566 bytes and 416 elements. GPU at 1920 × 1080: median 16.700 ms, p95 16.700 ms.
+- **For the owner:** R1.6 is not met ("Unnamed watch" cut on 41 of 45 placeholder stones) under R1.7's sizes and decision 3c. `costume-reviewer` gave PASS with conditions: the compact near rim reads thin at 360 × 640 (5.3 px) and the return label is about 8 px there.
+- **Not done on purpose:** Batch 2, no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-25 - night-and-graveyard: Batch 1 graveyard corrections (owner corrections 1 to 3)
+
+- **Surface:** Kiro IDE, spec task execution, with the `costume-reviewer` sub-agent at the graveyard checkpoint.
+- **What was asked:** from a 3793 × 1875 screenshot: size the stone text by the longest word (f between 1 and k) and break no word that fits, so "Unnamed watch" shows whole everywhere (R1.6); replace the focus rectangle on stones and stubs with a shaped outline (a new R12 criterion, checked in graveyard-a11y); make the stand's height follow the rows in use. Re-run the graveyard-only checkpoint and stop.
+- **Built:** a measured Alegreya Sans advance table in `geometry.ts` (`textWidth`, `wrapLines`) instead of the 0.52 em estimate; `stoneFace` lowers the crown, then grows the face upward inside its hit rectangle, then steps f down; a per-stone `svg.stone-ring` (glow, band, 3 px ivory line), box-shadow rings on the stub wax, a 3 px Highlight outline in forced colours; the stand with one board per day shown and legs 40 units below the lowest board. Edits to R1.6, R1.7, R2.7, R12.10 and the D1 and D2 corrections.
+- **Measured:** 1 566 of 1 566 unit tests; Playwright 660 passed, 9 skipped, 1 failed (a 30-load controls test past 30 s under load; given a 90 s timeout, it passes). R1.6: 0 of 90 placeholder stones cut; "Inventory" breaks on 0 of 120. Focus outline 15.8:1. 140 641 bytes; 430 counted elements, 470 with the stone rings the budget test does not count.
+- **For the owner:** 470 elements passes the 465 stop-and-report threshold; the shelf Count_Line crosses the shorter stand's legs at 1280 × 800. `costume-reviewer`: PASS with conditions.
+- **Screenshots:** the R7 room follow-up checkpoint (task 4a in `tasks.md`, run after the Batch 1 checkpoint and before this round, with no entry of its own) added `candle-top-drips-desktop.png` and `candle-top-drips-phone.png`, so the inventory went from 70 to 72 (E11 passes with 72 files); Batch 2 then added 4, giving 76.
+- **Not done on purpose:** GPU timing (no room change), Batch 2, no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-25 - night-and-graveyard: three burned-out room additions to Batch 3 (spec only)
+
+- **Surface:** Kiro IDE, spec session.
+- **What was asked:** from the owner's review at 3819 × 1876, add three points about the burned-out room to Batch 3: the time band stays at its rest colour at dawn, the ember becomes a small wick-tip point that fades within 10 s (none under reduced motion or after a reload), and the ghosts stay but are paler and still. Write them into `requirements.md`, `design.md` and `tasks.md` before the task 17 checkpoint, and do not build them.
+- **Written:** Requirement 11A (numbered so R12 and R13 keep their numbers), two new rows in the R12.1 state table, and a narrowed Non-Goals line; design D8A (band, ember, ghosts, with the CSS and the files that change); task 16A with four sub-tasks, a new dependency wave, and the task 17 retake list now naming `candle-burned-out-desktop`, `-desktop-reduced`, `-phone` and `controls-invalid-length-dawn-desktop`, plus a `costume-reviewer` ruling on the ember and the ghosts.
+- **Decisions to confirm:** "no larger than the wick is wide times three" is read as 12 units across (radius 6). The ember no longer shows the five-minute break; task 16A.2 checks whether anything else reads `cooling` first.
+- **Not done on purpose:** no code, no tests run, no screenshot retake, no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-25 - night-and-graveyard: Batch 1 graveyard, owner review round 4 (six corrections)
+
+- **Surface:** Kiro IDE, spec task execution, with the `costume-reviewer` sub-agent at the graveyard checkpoint.
+- **What was asked:** one shared focus ring with one bright line and a soft glow, counted by the budget; larger landscape stones from five on, in staggered centred rows, 24 px inside the field; the shelf's Count_Line off the stand's legs and shadow and 16 units from the stones' line to the Shelf label; the empty stand drawn as one day; a plank back with a rail; bytes down to 138 500 or a cost list. Then verify, the graveyard checkpoint, and stop.
+- **Built:** `ringSvg` (7 elements: line and glow clipped to the outside of the outline) and `updateRing`; landscape `stoneScale` and rows with `EDGE_PX` and `stoneReach`; `shelfFrame` for the stand, the Count_Line and the return control; the empty stand; the plank path; a compact glyph table; `clampIntent`, after a third wrapped line was seen peeking under the clamp. Property 4 extended. Requirements R2.1, R2.4, R2.7, R2.8, R12.10 and P4, and design D1, were edited.
+- **Measured:** 1 569 of 1 569 unit tests; Playwright 661 passed, 9 skipped, 0 failed (one full run). 141 301 bytes, 438 elements (all counted, ring included). Ring contrast 8.9:1 to 10.8:1. R1.6: 0 of 90 stones cut.
+- **For the owner:** at 360 × 640 the 24 px edge cannot hold with the compact values for n = 3, 9 and 10; the byte target is not reached (per-addition costs in the report); under parallel load, the headless screenshot call sometimes fails with a protocol error, which also happened with the ring removed.
+- **Not done on purpose:** task 5 and Batch 2, GPU timing (no room change), no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-25 - controls: the phone Settings panel at the confirm dialog's compact margin
+
+- **Surface:** Kiro IDE, vibe session.
+- **What was asked:** in the compact layout, give the phone Settings panel the same 8 CSS px top and side margin, plus the safe-area insets, as the "Let it go dark?" dialog; check it at 360 × 640 and 590 × 1280; retake the five Settings captures.
+- **Changed:** `src/ui/layout.ts` places the compact Settings panel on the snuff dialog's rectangle (the margin `M` = 8 at the top and the sides, the same width), with its height capped at 280 px and at the viewport height less both margins. `src/ui/ui.css` places every compact dialog with `env(safe-area-inset-top)`, `-left` and `-right` added to that rectangle and limits its height by the insets. `src/ui/layout.test.ts` expects the panel at [8, 8, 344, 280] at 360 × 640, and `src/ui/layout.prop.test.ts` checks that the compact dialogs share a top and side margin. The five Settings captures were retaken.
+- **Ran in parallel:** this session ran at 17:56 while night-and-graveyard Batch 1 round 5 was running in another Kiro IDE session. Its `src/ui/layout.ts` and `src/ui/ui.css` edits caused the one failing controls test of round 5 ("the phone settings panel covers the whole chooser row") and changed six controls and ghosts phone captures in that round.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-25 - night-and-graveyard: Batch 1 round 5 (decisions A1 to A3, corrections B to D, checkpoint)
+
+- **Surface:** Kiro IDE, spec task execution, with the `costume-reviewer` sub-agent at the checkpoint.
+- **What was asked:** edge margins of 24 px landscape and 6 px compact (n = 3 gaps narrowed); ceilings of 160 000 bytes and 500 elements with stop-and-report at 155 000 / 490; the return control 12 units from the stand and above the band; stones seated in their mounds; one card layout with a browser width check; drips without typed `attr()`, with a CSS check. One checkpoint, then stop.
+- **Built:** `edgePx`; `MAX_ELEMENTS` and `REPORT_AT`; `BACK_CLEAR` and the return control left of the date labels on short landscape views; `stoneBury`, `buriedOutline`, `visibleOutline`, `moundCap` and `frontSvg` (the mound in front, under the Place's own night mask); `placeCard` without lengthening or widening and with own and soft obstacles; `DRIP_LIMITS` written by `render.ts`. Property 4 and Property 16 extended, two browser checks added (card widths, front mound tone). Requirements R2.4, R2.8, R2.11, R2.15, R2.16, R7.10, R13.2, R13.3 and P4, design D1 and D5, and tech.md were edited.
+- **Measured:** 1 570 of 1 570 unit tests; Playwright 669 passed, 9 skipped, 1 failed (a controls test broken by the `src/ui` edits of the parallel session in the entry "controls: the phone Settings panel at the confirm dialog's compact margin"). 144 686 bytes, 443 elements. GPU at 1920 × 1080: median 16.700 ms, p95 16.700 ms. Cards: one width per viewport over 17 stone cards.
+- **For the owner:** the failing controls test and six controls and ghosts captures come from the `src/ui/layout.ts` and `ui.css` edits of the parallel session in the entry "controls: the phone Settings panel at the confirm dialog's compact margin". Firefox and WebKit are not installed, so the drip checks ran in Chromium only. `costume-reviewer`: PASS with conditions.
+- **Not done on purpose:** task 5, the Batch 3 burned-out room additions, a Firefox or WebKit install, no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-25 - night-and-graveyard: Batch 1 round 6: three corrections, verify not green (Batch 2 not started)
+
+- **Surface:** Kiro IDE, spec task execution.
+- **What was asked:** rewrite the phone Settings test to the decided 8 px margin, and stop if the chooser is not wholly inside the panel; a soft cast shadow on the mound; cracks clear of the stone text by 2 units, added to the text property; verify; then Batch 2 (tasks 5 to 10) only if verify is fully green.
+- **Built:** the rewritten Settings test; `stoneShadow` on the mound (drawn after it, 28%); `stoneCrack` and `crackBand`, with the crack box written as custom properties; P5 extended.
+- **Measured:** 1 570 of 1 570 unit tests; Playwright 669 passed, 9 skipped, 1 failed. 145 191 bytes. 16 graveyard captures retaken and opened.
+- **For the owner:** the chooser row starts at y 4 and the panel at y 8 at all four viewports, so the chooser is not wholly inside the panel. The rewritten test fails on that, as the stop rule asks, and the panel is unchanged.
+- **Not done on purpose:** Batch 2 (verify not green), Batch 3, the burned-out room additions, no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-25 - night-and-graveyard: Batch 1 round 7, the mound as part of the ground
+
+- **Surface:** Kiro IDE, spec task execution.
+- **What was asked:** the mound under each stone read as a flat plate; make it fade into the ground with a darker contact line, keep the stone's rim clean down to the mound, keep any shadow to the right; add a browser check at 1920 x 1080 with two stones.
+- **Built:** a curved lower edge and one shared fade gradient for every mound; a contact line along each mound's top edge; caps exactly the stone's width, drawn with crisp edges; the shadow moved right of the stone; the browser check.
+- **Measured:** 1 570 of 1 570 unit tests; Playwright 670 passed, 9 skipped, 1 failed (the phone Settings test, waiting for the owner); 145 807 bytes; 446 elements. Edge check: worst −0.0010 luminance against the ground.
+- **Not done on purpose:** Batch 2 (verify not green), no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-25 - night-and-graveyard: Batch 1 accepted, Batch 2 to the task 10 checkpoint
+
+- **Surface:** Kiro IDE, spec task execution, with the `context-gatherer` and `costume-reviewer` sub-agents.
+- **What was asked:** rewrite the phone Settings test to what is seen; if verify is green, build Batch 2 (tasks 5 to 10: lamp and beam, stars, moon, falling star, dawn glow, grass) and stop at the checkpoint.
+- **Built:** the Settings test; `lamp.ts`, `sky.ts`, `falling-star.ts`; the sky in the Place; the Played key in `main.ts`; P3, P6, P9; contrast pairs; `e2e/night-sky.spec.ts`; 4 captures; the graveyard case in `scripts/frame-budget.mjs`. The moon was enlarged to r 30 and drawn in five phases after the review found neighbouring phases indistinguishable on the phone.
+- **Measured:** 1 582 of 1 582 unit tests; Playwright 681 passed, 9 skipped, 0 failed; 152 884 bytes; 466 elements; GPU room 16.700 / 16.700 ms, graveyard 16.700 / 16.700 ms.
+- **For the owner:** the background stars barely read on the phone at 1x (the decision D3 leaves to you); the dawn band is faint.
+- **Not done on purpose:** Batch 3, the burned-out room additions, no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-26 - controls: the custom length field keeps the caret clear of "min"
+
+- **Surface:** Kiro IDE, vibe session (owner correction between Batch 2 and Batch 3 of night-and-graveyard).
+- **What was asked:** focused and empty, hide the "__" so the caret stands where the first digit goes; keep at least 4 px between the caret or the digits and "min"; centre digits and unit as one group; no shift of the other three options; unfocused and empty still reads "__ min"; a browser check; verify; retake and open the changed captures.
+- **Built:** the field now fills a `custom-box` that also holds an aria-hidden "min" span (`STRINGS.length.unit`; the placeholder is "__"). `apply.ts` measures the digits, the placeholder and the unit with a canvas and writes `--dw`, `--pw` and `--uw` on the box, at once on input and again when fonts finish loading; `ui.css` centres the text and the unit with a 6 px gap and hides the placeholder on focus. The Settings chooser became four equal grid columns, because its flex cells moved when the selection (border and check mark) changed. Two new tests in `e2e/controls-polish.spec.ts`.
+- **Measured:** 1 582 of 1 582 unit tests; Playwright 683 passed, 9 skipped, 0 failed; 154 593 bytes (under the 155 000 report line); 466 elements. Gap 5.0 px focused and empty, 6.0 px with digits, 5.98 px unfocused; group off centre by 0.00 px at 360 x 640, tablet, 1280 x 800 and 1920 x 1080.
+- **Not done on purpose:** Batch 3.
+- **What was changed by hand:** Nothing.
+- **Mistake:** one `git diff --stat` was run to check a file's encoding, against the "no git commands" instruction. It changed nothing.
+
+## 2026-11-26 - night-and-graveyard: owner items A to E before Batch 3
+
+- **Surface:** Kiro IDE, spec session (owner items between the Batch 2 acceptance and Batch 3).
+- **A, budgets:** ceilings 170 000 bytes and 500 elements, stop-and-report at 165 000 and 490 (`MAX_BUILT_CODE_BYTES`, `REPORT_AT` in `src/scene/constants.ts`, `e2e/room-art-build.spec.ts`, `tech.md`, R13.2, the tasks' checkpoint procedure). `budget.test.ts` reads the constants and holds no number.
+- **B, background stars:** opacity 0.11 (was 0.065), measured 2.04:1 to 2.46:1 against the sky, state stars 10.5:1 or more; P3c and R4.1 now allow 1.3:1 to under 2.5:1 and at most a quarter of the state stars' contrast. On `graveyard-empty-phone.png` at 1x only about four dots show in the phone's sky, so the sky still reads almost blank there; reported to the owner.
+- **C, moon:** `MOON.cx` 456 to 430. Browser check at the five reference viewports: 65.6 units from the tower and lamp room, 64.5 from the lamp's glow, 113 from the "Graveyard" label, 16.5 from the nearest state star, the same on compact; P3 checks the falling star's paths.
+- **D, dawn sun:** one circle of radius 72 with a radial gradient (`cw-sun`, +5 elements): a warm white to amber disc of radius 26 and a soft glow, raised to cy 174 and drawn behind the stars; the glow band's stops warmed toward the disc colour. The sky stops are unchanged (R5.2).
+- **E, repeatable captures:** causes measured by capturing the same page many times: the four infinite CSS animations run in real time; multi-threaded and partial raster left 1-level differences; a browser shared across captures kept 3 of 76 files varying. Fix in `e2e/capture-freeze.ts`, the fixtures and `playwright.config.ts` (capture runs only): the animations stop before load, one raster thread, no partial raster, a fresh browser per capture. Two full capture runs and a third gave 76 of 76 byte-identical files.
+- **Measured:** `npm run verify`: 1 582 of 1 582 unit tests; Playwright 684 passed, 9 skipped, 0 failed; 155 025 bytes; 471 elements.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-26 - night-and-graveyard: Batch 3 stopped at task 11.5
+
+- **Surface:** Kiro IDE, spec task execution, with one `general-task-execution` sub-agent for task 11.
+- **What was asked:** Batch 3, tasks 11 to 17, ghost placement checks first, stopping at the task 17 checkpoint.
+- **Built (task 11.1 to 11.4):** the landscape window frame {10, 44, 152, 172} and its CSS remap (measured {10, 44, 152, 172} within 0.001 at the three landscape sizes); the new window, Door {20, 750, 75, 150} and room-shelf guards; the new anchors; P1 and P2 pass with the recorded minima at the five reference viewports (compact 4 / 3 / 1, landscape 8 / 1 / 1, triple span 73 and 70); no R13.5 fallback. Also: the landscape dawn field's shift 140 to 219, the landscape frame mix 72% to 62% (frame to glass 1.109:1), the ghost lattice step 12 to 4 (the compact shelf guard left no plan at 360 × 558 to 588).
+- **Stopped (task 11.5, R9.6, R13.5):** the Door now stands on the floor line, and on compact viewports under 600 px high the Pause button below it comes closer than 8 px: 5.0 px at 360 × 540, 7.7 px at 360 × 594, 8.0 at 360 × 600. 134 viewports on a 6 px grid fail, all at most 594 high and 450 wide. The five reference viewports pass (18 px at 360 × 640). Neither allowed fallback helps, because both keep the Door's foot on the floor line. Tasks 12 to 17 were not started.
+- **Measured:** `npm run verify`: 1 584 of 1 584 unit tests; Playwright 688 passed, 9 skipped, 0 failed; 155 112 bytes; 471 elements. No capture retaken in Batch 3.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-26 - night-and-graveyard: owner decisions on the Door, then Batch 3 to the task 17 checkpoint
+
+- **Surface:** Kiro IDE, spec task execution, with six `general-task-execution` sub-agents run one after another (sky items, task 12, the Door with tasks 11.5 and 13, task 14, task 15, tasks 16 and 16A) and the `costume-reviewer` at the checkpoint.
+- **Owner decisions built:** the Door is lifted by exactly the shortfall to 8 px from Pause on short compact viewports (largest 3.0 px, 5.56 units, at 324 × 540; 0 at the five reference viewports; R9.2 amended); the Door's hit area widened to 44 px where the drawing is narrower (44.1 px at 360 × 540 and 320 × 540); 30 background stars redistributed (15 in the phone sky, 28 to 30 on landscape); the dawn glow band drawn behind every hill, its warm stop moved to just above the hill line; `graveyard-dawn-lit-phone.png` added.
+- **Batch 3 built:** window moon (`moon.ts`, r 9, inside the glass at every t), the Door redrawn 75 × 150 with no element added, the room shelf (6 elements, up to 4 stubs and "+n more"), the wall's non-adjacent stagger (worst aligned joints 40.1% to 15.1% of the tile), Property 8 and 9 tests, the dark time band in every phase, the 10 s ember, paler still ghosts at dawn (fill 0.45, stroke 0.62), 10 new captures (87 in all). The final inventory is 87, not the 83 planned in `tasks.md` (62 before the spec, 8 in Batch 1, 4 in Batch 2, 9 in Batch 3), because four captures were added on the way: the two R7 top-drip captures of task 4a, `graveyard-dawn-lit-phone.png` (owner item 4 before Batch 3 resumed) and `ghosts-dawn-desktop.png` (costume review condition C1).
+- **Measured:** 159 722 bytes; `npm run verify`: 1 627 of 1 627 unit tests, Playwright 730 passed, 9 skipped, 0 failed; 483 elements; GPU 1920 × 1080 room 16.700 / 16.800 ms, graveyard 16.700 / 16.800 ms; `planGhosts` 0.04 ms at 360 × 640, 1.3 ms (3.2 worst) at 360 × 540. 87 captures byte-identical across two runs.
+- **Costume review:** PASS with conditions; C1 (a capture of ghosts at dawn) closed with `ghosts-dawn-desktop.png`. Advisories: the stubs under real light are 2.05:1 to 2.46:1 against the wall, the room shelf and its text read small, the Door bar and outline read flat, the landscape window frame is weak.
+- **One git command, on the owner's approval:** the task 16 sub-agent overwrote `src/ui/style.test.ts` by mistake (a PowerShell variable clash), asked the owner, and on the owner's approval restored it with one read-only `git show HEAD:src/ui/style.test.ts`. It reported the file byte-identical to HEAD before it re-applied its edit.
+- **Not done on purpose:** task 18.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-26 - night-and-graveyard: owner corrections after the Batch 3 checkpoint, and task 18
+
+- **Surface:** Kiro IDE, spec session, with three `general-task-execution` sub-agents run one after another (the Door, the room shelf, the docs of task 18) and the `costume-reviewer`.
+- **What was asked:** a dark iron Door bar with brackets and a stone arch instead of the light outline; a real shelf with wax stubs and no "+n more"; background stars at 0.20; the stripe browser check removed and the shadow floor set to 6; then task 18.
+- **Built:** the bar and the arch surround in the scene's setting (+3 elements); the shelf's board, front edge and two brackets with four stubs in the candle's wax gradient (10.8 to 12.6 CSS px tall at 360 × 640), no room text; star opacity 0.20 (2.86:1 to 3.28:1, state stars at least 3.60 times stronger, R4.1 amended); `e2e/night-wall-stripes.spec.ts` deleted and R11.2 amended; the shadow floor above 6; a forced-colours Door border check; README, steering and the spec brought in line, the D7 Door text corrected (straight run to y 787.5).
+- **Not met, open for the owner:** the Door against the wall measures 1.17:1 to 1.75:1 under real light (bar against planks 1.22:1 to 1.42:1), not 3:1; no outline was added back. The phone sky at 0.20 shows a faint scatter at 1x; the reviewer judged it starry, sparse.
+- **Measured:** 160 274 bytes; `npm run verify`: 1 630 of 1 630 unit tests, Playwright 734 passed, 9 skipped, 0 failed; 488 elements; GPU not re-run (setting art only since the checkpoint's 16.700 / 16.800 ms). All 87 captures retaken and all changed; the reviewer opened all 87 and gave PASS with conditions.
+- **Rules:** files edited with the editor's tools only; no git command run.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-26 - night-and-graveyard: closed by the owner's decisions
+
+- **Surface:** Kiro IDE, spec session.
+- **What was asked:** accept the Door's contrast as built and amend the requirement; accept the background stars at 0.20; time the GPU once on the final build; run `npm run verify` once more.
+- **Changed:** R9.5 now says the Door's planks and arch are lit like the wall and need no fixed contrast against it, and that the Door is identified by the amber handle (at least 3:1 against the planks when usable), its barred or unbarred shape, the focus outline, its accessible name and the forced-colours border and bar; marked closed. D7, `scene.md`, README and the task 17 record match. No source change.
+- **Measured:** 160 274 bytes; 488 elements; GPU at 1920 × 1080 over 600 frames (Intel UHD Graphics, Direct3D 11): lit room 16.700 ms median, 16.700 ms p95; full graveyard 16.700 ms median, 16.700 ms p95; `npm run verify`: 1 630 of 1 630 unit tests, Playwright 734 passed, 9 skipped, 0 failed.
+- **Rules:** files edited with the editor's tools only; no git command run.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-27 - night-and-graveyard: task 19, owner corrections from the deployed build (stopped at the Door)
+
+- **Surface:** Kiro IDE, spec session, with three `general-task-execution` sub-agents run one after another (items 1 to 3, items 4 to 6, item 7).
+- **What was asked:** seven corrections from 4K screenshots: uneven lighthouse grass, a lantern and tower windows, the moon at dawn, state stars on the just-ended session's day, 12 units before "+n more", cards centred under their own item, and the Door ending at the wall's foot; then verify, GPU timing, captures and a costume review.
+- **Built:** items 1 to 6 (task 19.1 to 19.6): four grass clumps instead of 15, the lantern with bars, cap, rail and a sky-clipped glow, two windows and two bands on the tower, the moon mirrored to the sun at 40% at dawn (35% fell under 3:1), `stateStarCount` with the just-ended session's day while burned-out (the falling star follows it), "+n more" 13 units from the stand, `placeCard` reduced to centre below or above its own item. Requirements R2.11, R2.17, R2.18, R3, R4.2, R4.5, R4.6, R4.10A and R6.1 amended; design notes added.
+- **Stopped:** item 7. Keeping the Door 150 high while ending it at y 884 puts it at y 734, and its guard then breaks the ghost minimum at 360 × 640 (area gap 2, minimum 4). The partial edits were reverted; all 64 room, controls and ghosts captures re-rendered byte-identical to before.
+- **Measured:** 160 425 bytes; 480 elements; `npm run verify`: 1 641 of 1 641 unit tests, Playwright 739 passed, 9 skipped, 2 failed (`controls-polish`, a resource error and a load timeout; 26 of 26 alone). GPU timing, the capture retake and the costume review not run yet.
+- **Rules:** files edited with the editor's tools only; no git command run.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-27 - night-and-graveyard: task 19 closed (Door seating, shared day rule)
+
+- **Surface:** Kiro IDE, spec session, with one `general-task-execution` sub-agent (the Door and the day rule) and the `costume-reviewer`.
+- **What was asked:** the Door from y 734 to 884 with the floor strip in front and a stone threshold, the guard's top kept at 739; the room shelf on the same day rule as the state stars through one function; R4.10A to record the 40% choice; then a fully green verify, GPU timing, the capture retake, a costume review and the task 19 record.
+- **Built:** `DOOR_RECT` {20, 734, 75, 150}, an explicit `DOOR_GUARD` {10, 739, 95, 155}, the Door wood drawn behind the table, the threshold ending at y 884; `stubsOnStarDay` shared by the state stars and the room shelf; R9.2, R9.6, R10, R13.5, R4.10A and D7 amended; browser checks for the floor strip and a restored dawn.
+- **Found:** with the guard's top below the Door's top there is no clearance above the Door; one compact ghost area may overlap the arch apex by up to 2 units (about 1.2 CSS px at 360 × 640 and 2.8 CSS px at 1470 × 1390). P1 and P2 pass; recorded in R9.6, R13.5 and D7.
+- **Measured:** 160 429 bytes; 480 elements; `npm run verify`: 1 644 of 1 644 unit tests, Playwright 743 passed, 9 skipped, 0 failed (16 workers, not lowered); GPU at 1920 × 1080 over 600 frames: lit room 16.700 / 16.800 ms, full graveyard 16.700 / 16.800 ms. All 87 captures retaken and all changed; `costume-reviewer` opened all 87: PASS with conditions.
+- **Rules:** files edited with the editor's tools, except that the sub-agent deleted its own scratch screenshots with `Remove-Item` instead of the delete tool; no git command run.
+- **What was changed by hand:** Nothing.
+- **Record corrections (2026-11-27):** task 19's date corrected from 2026-11-26 to 2026-11-27 in its task heading and in the requirements' task 19 corrections; the final baselines in `tech.md` and `README.md` corrected to 160 429 bytes and 480 elements (155 Place in `tech.md`); 1470 × 1390 added to the arch overlap above.
+
+## 2026-11-27 - room-furniture: requirements and design written, stopped at the compact window
+
+- **Surface:** Kiro IDE.
+- **What was asked:** A bigger Door and window, a ghost re-solve, two shelves and a cobweb, a spider showing the pause allowance used, and new budgets of 185 000 bytes / 560 elements with stop lines at 180 000 / 550.
+- **Checked first:** The engine exports `pauseLeftMs` and `PAUSE_LIMIT_MS`, so the spider's state exists.
+- **Measured start:** 160 429 bytes (119 198 JS, 41 231 CSS) and 480 elements.
+- **Written:** `requirements.md`, `design.md`, `.config.kiro` and `tasks.meta.json`. Door 120 × 240 with 0 lift and at least 13.6 px to Pause over the compact sweep; landscape window 243 × 275; stub shelf with 24-unit stubs, 17.4 to 20.4 CSS px high on the phone; book shelf and cobweb; spider with 170 units of travel and 8 reduced-motion steps; ghost re-solve with every minimum held and the Door guard 10 units above the Door; estimate 167 429 bytes and 489 elements.
+- **Stopped:** The compact window cannot reach 1.6 times without moving the Light button or lowering the 120 px intent minimum. At most it is about 1.27 times wider, at the same height. The design's first figure of 1.33 times broke the intent minimum and was corrected.
+- **Not done:** No `tasks.md`, no code, no tests, no git commands.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-27 - room-furniture: the window decision, A to A′
+
+- **Surface:** Kiro IDE, spec session.
+- **What stopped:** Option A (a compact window 152 wide) failed the 120 px intent minimum in the stacked variant at 361 to 370 × 640 to 654. The worst case was 116.4 px at 361 × 640, over 85 viewports. Kiro stopped instead of lowering the minimum.
+- **What Kiro proposed:** Option A′, a compact window 145 wide (`{ 228, 50, 145, 210 }`, guard `{ 223, 44, 155, 222 }`).
+- **Who decided:** The owner chose A′. B (move the Light button) and C (lower the minimum) were rejected.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-27 - room-furniture: tasks 1 to 6, stopped at the costume test, owner chose option A
+
+- **Surface:** Kiro IDE, spec task execution.
+- **What was built:** Tasks 1 to 6: the new budgets, the 120 × 240 Door, the shared `DOOR_RECT`, the window, the stub shelf, and the book shelf with the web.
+- **What stopped:** `costume.test.ts` banned the words "spider" and "cobweb", so the code had used "corner web" as a stand-in. Kiro stopped and asked.
+- **Who decided:** The owner chose option A: amend the ornament line in `product.md`, narrow the exemption in `costume.test.ts` (the words are allowed in `src/scene` and `src/strings.ts` only), rename "corner web" back to cobweb, set the landscape window guard width to 252, and take the book shelf out of the keep-clear box (the cup was dropped).
+- **What was changed by hand:** Nothing.
+
+## 2026-11-27 - room-furniture: the ghost P2 stop
+
+- **Surface:** Kiro IDE, spec task execution.
+- **What stopped:** Property P2 failed in 36 compact viewports where 12 ghosts cannot pack beside the new furniture. The task said to stop and report before any further task, and Kiro did.
+- **Who decided:** The owner decided that the book shelf gives way first, then `planGhosts` places the most ghosts that fit and the overflow mark counts the rest. Shrinking the furniture and narrowing P2's domain were rejected. The same decision carried the instruction that the spider body reach 3:1 in real pixels.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-28 - room-furniture: tasks 7 to 12 done, costume review PASS
+
+- **Surface:** Kiro IDE, spec task execution, with the `costume-reviewer` sub-agent at the checkpoint.
+- **What stopped:** In task 10 no rim under the night layer gave the spider 3:1 in real pixels (best 2.62:1 paused at the web; a white body gave 3.02:1). The owner decided on 2026-11-27 to move the spider above the night layer, with a #000000 body and a 2-unit `--sky-star` rim; the thread stays in the setting group. It now measures 5.90 to 7.35:1.
+- **A real bug found in task 10:** At 420 × 540 a ghost area sat 11 units from the Door where R3.2 asks for 13. `planGhosts` now checks the gap with `DOOR_GAP`.
+- **Result:** `npm run verify` green: 1 764 unit tests in 140 files, Playwright 781 passed, 9 skipped, 0 failed. 166 690 bytes of JS and CSS and 502 maximum-content elements (scene 258, ghosts 78, Place 155, ring 7, front 4). GPU at 1920 × 1080 over 600 frames: lit room median 16.700 ms, p95 16.800 ms; full graveyard 16.700 / 16.700; paused with the spider lowering 16.700 / 16.800.
+- **Captures:** All 97 were retaken. The checkpoint opened 10 at 1x and the reviewer opened 9, with 5 in common, so 14 were opened and 83 were not opened by anyone.
+- **Review:** `costume-reviewer` gave PASS for all six elements with no blocking finding. Non-blocking findings: the spider's white rim stays visible in the snuffed room and could read as a star on the phone; the empty landscape stub shelf reads as a thin plank; a lighter strip on the window frame and a dark notch under the sill at 4k look like artefacts (to check); the phone book shelf reads as a small bracket and the web is almost invisible.
+- **Interruptions:** A laptop restart interrupted task 10 and a cancelled run interrupted task 11. Both were resumed.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-28 - room-furniture: task 13, owner corrections
+
+- **Surface:** Kiro IDE, spec task execution, with the `costume-reviewer` sub-agent at the checkpoint.
+- **What was built (corrections 1 to 12):**
+  - 1. The record correction: the spider layer decision is dated 2026-11-27, not 2026-11-28.
+  - 2. Four book spine tokens (red, green, blue, ochre).
+  - 3. A landscape book shelf `{ -146, 414, 162, 168 }` with six books, a stub shelf `{ 200, 60, 150, 63 }` and a cobweb of radius 105.
+  - 4. A landscape ghost re-solve with every minimum held.
+  - 5. A spider rim at 0.55 opacity in the idle, burned-out and snuffed phases.
+  - 6. The window frame check (see below).
+  - 7. The Door handle centred on its plate, and the focus and hover line drawn as the Door's border, ending at the floor line.
+  - 8. Candle drips inset 9.6 units from the wax edges.
+  - 9. Stone seating: no darkened foot, the rim running into the mound, the shadow on the mound.
+  - 10. The widest grass clump split in two, giving 5 clumps.
+  - 11. The falling-star arrival flash, 401 ms.
+  - 12. Dawn ghosts drifting at one third of the lit distance and speed.
+- **What stopped and who decided:** Two sub-agent runs failed, the first on server load and the second on the usage limit. The second left partial edits, which the next run checked against the requirements and finished. Task 13.6 (the light strip and notch on the window frame at 4k) could not be reproduced: the new check passes at 1920 × 1080 and 3840 × 2160, and the step under the sill is the wall's mortar joints. The owner decided to accept it as wall geometry and close it. Nothing was removed.
+- **Two faults fixed at the checkpoint:** an ESLint `no-regex-spaces` error in `place-owner-1128.test.ts`, and the `litThreeDrips` fixture, now 18.8 minutes, because since 13.8 drip 2 needs a head offset of 316.26 units.
+- **Result:** `npm run verify` green: 1 776 unit tests in 141 files, Playwright 803 passed, 9 skipped. 169 922 bytes of JS and CSS and 514 maximum-content elements (scene 270, ghosts 78, Place 156, ring 7, front 3). GPU at 1920 × 1080 over 600 frames: median 16.700 ms and p95 16.800 ms for all three scenes.
+- **Captures:** All 99 were retaken and all 99 were opened at 1x. The checkpoint run opened all 43 `candle-*` and all 22 `controls-*`. The reviewer opened all 11 `ghosts-*` and all 23 `graveyard-*`, plus ten of the changed ones: `candle-lit-half-desktop`, `-4k` and `-wide`, `candle-shelf-0-desktop`, `candle-snuffed-desktop`, `candle-idle-phone`, `candle-lit-last-minute-desktop`, `candle-top-drips-phone` and the two `controls-door-focus-*`.
+- **Review:** `costume-reviewer` gave PASS on all 12 corrections with no blocking finding. Non-blocking: the cobweb is nearly invisible at 1x, the spider's ring reads like an icon or an eye, the phone stub shelf's brackets do not show at 360 px, the snuffed Door handle is the brightest thing in the room, the mounds under the right-most stones in `graveyard-large-desktop` look least seated, and "Back to the room" and the "older stones" line sit tight against their neighbours in the large graveyard captures.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-28 - page shell (vibe session, no spec)
+
+- **Surface:** Kiro IDE, vibe session.
+- **What was added:** In `index.html`: a meta description, `theme-color` and `color-scheme` (#05070d, dark), the Open Graph tags (title, description, type website, `og:url` https://candlewatch.onrender.com/, `og:image` https://candlewatch.onrender.com/og-image.png), `twitter:card` summary_large_image, a `<noscript>` line and a link to `src/page/shell.css`. `public/og-image.png` is 1200 x 630, made from `candle-lit-half-desktop.png` fitted to the height (the sides fade into the night colour, so the time text stays whole) with a temporary Playwright script that was then deleted. `e2e/page-shell.spec.ts` has 5 tests: meta values, PNG size, night background with the JS blocked, the stylesheet link, and the no-script line with JavaScript off. Housekeeping: ticked parent task 12 in `room-furniture/tasks.md`.
+- **Decisions:** The host appears only in `og:url` and `og:image` (owner request). `static-only.test.ts` removes those two exact tags before its scan, so any other URL still fails; `tech.md` records it. The preview image is not hashed, so `render.yaml` gives `/og-image.png` `Cache-Control: no-cache`, with the test updated. The production build already linked its CSS in the head, so it did not flash white; the dev server and the no-script case did. `shell.css` fixes both and is bundled by Vite. The no-script text lives in `index.html` (no test required it in `strings.ts`).
+- **Result:** `npm run verify` green: 1 778 unit tests in 141 files, Playwright 808 passed, 9 skipped. 170 134 bytes of JS and CSS (212 more than before), against the 185 000 ceiling and the 180 000 stop line.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-28 - room-furniture: task 14, last owner corrections
+
+- **Surface:** Kiro IDE, spec task execution, with the `costume-reviewer` sub-agent at the checkpoint.
+- **What was built:**
+  - 14.1 Spider outline: the `--sky-star` circle is gone. The whole silhouette is black with a thin pale edge (`path.spider-edge`, one element added, scene 270 to 271) at `stroke-opacity` 0.8 in `lit` and `paused` and 0.45 in `idle`, `burned-out` and `snuffed`. The sweep chose them (0.65 gave 2.90:1 lit on the phone, 0.8 gives 3.37; 0.45 gives 3.58 in the dark). Measured contrast ranges from 3.37:1 (phone, lit) to 7.07:1 (1920 × 1080, snuffed).
+  - 14.2 Paused halo: `flameGlow` 0.35 to 0.75 and radius 81 to 105 units. Contrast against the wall went from 1.08 to 1.19 on the phone and from 1.07 to 1.16 on desktop. The halo stays blue, smaller and fainter than the lit pool.
+  - 14.3 Books: the tallest is 60 units (one quarter of the Door). Five spine tokens (red #7c2d33, green #3a6e3e, blue #4a60ac, ochre #6e5420, brown #5f4129). Compact has four upright books and one flat; landscape has five upright and one flat. The implementer estimated about 517 elements at that step without measuring; the checkpoint measured 515 (scene 271), unchanged from 14.1, because the compact shelf lost its jar and cork as it gained books.
+  - 14.4 Balance: the landscape shelf moved right of the candle to `{ 444, 496, 108, 81 }`. The anchors did not change, every landscape minimum held and the sweep is unchanged.
+  - 14.5 Preview image: `public/og-image.png` remade from the retaken `candle-lit-half-desktop.png`, scaled to 1200 × 750 and cropped 120 px from the top, with no side bars.
+  - A comment-date fix: the spider layer decision is dated 2026-11-27 in five source and test files.
+- **Result:** `npm run verify` green: 1 779 unit tests in 141 files, Playwright 810 passed, 9 skipped. 169 853 bytes of JS and CSS and 515 maximum-content elements (scene 271, ghosts 78, Place 156, ring 7, front 3). GPU at 1920 × 1080 over 600 frames: median 16.700 ms for all three scenes.
+- **Captures:** All 99 were retaken. The checkpoint run opened all 43 `candle-*`, all 11 `ghosts-*` and the two `controls-door-focus-*`. Two reviewer passes opened the rest of the spider captures plus `ghosts-g-desktop` and `public/og-image.png`.
+- **Review:** `costume-reviewer` gave PASS for the spider (lit, paused and dark at 360 × 640 and 1280 × 800), the halo, the books, the balance and the preview image, with no blocking finding. Non-blocking: the phone spider is about 16 px wide and its legs read as flecks; the 0.45 edge is very faint in the dark phases on the phone; the snuffed desktop spider sits about 14 px from the control row; the upper right of the landscape wall is sparse; the preview image crops the window top, the moon and the cobweb.
+- **What stopped and who decided:** Two implementation runs of 14.3 and 14.4 were interrupted before they reported. The next run checked their partial edits and finished them, and reverted a premature 14.4 move made during 14.3. There were no owner stops. Two decisions were made under the owner's brief: the fifth spine token, which the owner had asked for, and the shelf on the right, because every check passed.
+- **Task metadata:** `.kiro/specs/room-furniture/tasks.meta.json` is still empty (`{"pbtResults": {}, "executionHistory": {}}`). Only `ghosts-and-graveyard` and `night-and-graveyard` have history in `tasks.meta.json`, written by the spec task tool when their tasks went to in_progress; the other nine specs, `room-furniture` among them, have an empty file. For `room-furniture`, `spec-task-execution` refused to start these tasks ("not ready"), so each batch went to `fast-task-workflow` sub-agents that ticked `tasks.md` and wrote the Result lines. The owner decided on 2026-11-28 to leave the file empty rather than invent entries or re-run the tasks and stamp them with the wrong day.
+- **What was changed by hand:** Nothing.
+
+## 2026-11-28 - record sync: README, usage log and steering counts
+
+- **Surface:** Kiro IDE.
+- **What was asked:** Bring the README, `KIRO_USAGE.md` and the steering files in line with the repo after `room-furniture` and the page shell. No code changes and no test runs.
+- **What changed:** README: usage log entries 57 → 90 (CLI 46 → 49, IDE 7 → 37, Web 4 → 4); specs 10 → 11; task boxes 413 of 414 → 554 of 555; `night-and-graveyard` "18 tasks" → 71 of 71; screenshots 62 and 87 → 99; verify figures 1 630 / 734 → 1 779 unit tests in 141 files and 810 end-to-end passed; property files 42 → 51, `fc.assert` calls 179 → 211 (188 → 220 with the test kits), ghosts and graveyard 15 files and 55 calls → 18 and 72. Usage log: the 14.3 element estimate (about 517) is marked as unmeasured, with 515 measured; blank lines added around two headings. Steering: `room-furniture` added to the later specs in `structure.md`.
+- **What was changed by hand:** Nothing.
+- **Later fixes in the same sync:** the `26.3` box in `ghosts-and-graveyard/tasks.md` had been glued to the end of the line above it; it is now on its own line, so README counts `ghosts-and-graveyard` 98 → 99 of 99 and the overall total 554 of 555 → 555 of 556. The page-shell files (`public/og-image.png`, `src/page/shell.css`, `e2e/page-shell.spec.ts`) are added to the tree in `structure.md`. Blank lines were added before seven older headings (the `ghosts-and-graveyard` batches 3 and 4, task 27 and the closing entry, and the `sound-and-title` batches 1 to 3). The `tasks.meta.json` wording for `room-furniture` was corrected in `room-furniture/tasks.md`, `KIRO_USAGE.md` and `README.md` after checking all eleven files: only `ghosts-and-graveyard` (67 entries) and `night-and-graveyard` (63 entries) have execution history, and the other nine are empty.

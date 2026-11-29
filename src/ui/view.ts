@@ -39,6 +39,8 @@ export interface ViewModel {
   /** The same time in words, for the timer's accessible text. Empty when there is no time to say (an invalid custom length). */
   readonly timeWords: string;
   readonly status: { readonly kind: StatusKind; readonly text: string; readonly rect: Rect };
+  /** The spider's hidden sentence (room-furniture R6.7): `STRINGS.spider.lowers` while paused, else `STRINGS.spider.waits`. Not live. */
+  readonly spider: string;
   /** The length chooser, the intent field and Light: `idle` and the ended phases. */
   readonly setupVisible: boolean;
   /** Pause or Resume and Let it go dark: `lit` and `paused`. */
@@ -165,6 +167,7 @@ export function viewOf(state: State, ui: UiState, settings: Settings, now: numbe
     timeText: time.text,
     timeWords: time.words,
     status: { ...status, rect: running ? placement.statusRunning : placement.statusResting },
+    spider: phase === "paused" ? fill(STRINGS.spider.lowers, { time: formatTime(pauseLeftMs(state, now)) }) : STRINGS.spider.waits,
     setupVisible: !running && view === "room",
     runningVisible: running,
     settingsVisible: true,

@@ -4,6 +4,8 @@ import { DAWN_FIELD, EDGE, WARM_TINT, WINDOW_LIGHT } from "./setting";
 import type { Point } from "./setting";
 
 export type Colour = readonly [number, number, number];
+/** The candle's axis, the pool's centre. The window's light is centred on the frame (WINDOW_LIGHT.cx, 300.5 since room-furniture D2). */
+const CANDLE_X = 300;
 const NIGHT: Colour = [5, 7, 13];
 const VEIL: Colour = [63, 74, 98];
 const TINT: Colour = [125, 90, 52];
@@ -62,13 +64,13 @@ export function windowLightAt(x: number, y: number, r: number, dawn: number): nu
 }
 export function lightAt(x: number, y: number, flameY: number, rDrawn: number, r: number, dawn: number, landscape = false): number {
   if (!finite(x, y, flameY, rDrawn, r, dawn)) return 0;
-  const a = poolLight(x - WINDOW_LIGHT.cx, y - flameY, rDrawn), b = windowLightAt(x, y, r, dawn);
+  const a = poolLight(x - CANDLE_X, y - flameY, rDrawn), b = windowLightAt(x, y, r, dawn);
   const c = dawnFieldAt(x, y, landscape) * DAWN_FIELD.exposure * clamp(dawn);
   return 1 - (1 - a) * (1 - b) * (1 - c);
 }
 export function tintAt(x: number, y: number, flameY: number, rDrawn: number): number {
   if (!finite(x, y, flameY, rDrawn)) return 0;
-  return WARM_TINT.alpha * poolLight(x - WINDOW_LIGHT.cx, y - flameY, rDrawn);
+  return WARM_TINT.alpha * poolLight(x - CANDLE_X, y - flameY, rDrawn);
 }
 const mix = (a: Colour, b: Colour, k: number): Colour => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 export function settingColour(token: Colour, isWall: boolean, x: number, y: number, flameY: number, rDrawn: number, dawn = 0, landscape = false): Colour {

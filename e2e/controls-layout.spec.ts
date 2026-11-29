@@ -104,6 +104,65 @@ for (const [viewportName, viewport] of VIEWPORT_CASES) {
   }
 }
 
+for (const viewport of [phone, { width: 590, height: 1280 }]) {
+  test(`compact dialogs share their top and side margins at ${viewport.width} x ${viewport.height}`, async ({ browser }) => {
+    const app = await openApp(browser, { fixture: FIXTURES.litHalf, viewport, mobile: true });
+    try {
+      const { page } = app;
+      await press(page, "Escape");
+      const confirm = await page.locator("#snuff-dialog[open]").boundingBox();
+      await page.locator("#keep").click();
+      await settle(page);
+      await page.locator("#settings-button").click();
+      await settle(page);
+      const settings = await page.locator("#settings-dialog[open]").boundingBox();
+      expect(confirm).not.toBeNull();
+      expect(settings).not.toBeNull();
+      if (!confirm || !settings) return;
+      expect(settings.y).toBeGreaterThan(0);
+      expect(Math.abs(settings.y - confirm.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(settings.x - confirm.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(settings.x + settings.width - confirm.x - confirm.width)).toBeLessThanOrEqual(1);
+
+      const emulation = await page.context().newCDPSession(page);
+      const topInset = 24;
+      await emulation.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: topInset } });
+      await expect.poll(async () => (await page.locator("#settings-dialog[open]").boundingBox())?.y).toBe(settings.y + topInset);
+      await page.locator("#close").click();
+      await settle(page);
+      await press(page, "Escape");
+      await expect.poll(async () => (await page.locator("#snuff-dialog[open]").boundingBox())?.y).toBe(confirm.y + topInset);
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+test("compact Settings scrolls inside its margins when the viewport is short", async ({ browser }) => {
+  const app = await openApp(browser, { fixture: FIXTURES.idle, viewport: phone });
+  try {
+    const { page } = app;
+    await page.locator("#settings-button").click();
+    await settle(page);
+    const panel = page.locator("#settings-dialog[open]");
+    const top = await panel.evaluate((dialog) => dialog.getBoundingClientRect().top);
+    await page.setViewportSize({ width: 360, height: 260 });
+    await settle(page);
+    await expect.poll(() => panel.evaluate((dialog) => dialog.scrollHeight - dialog.clientHeight)).toBeGreaterThan(0);
+    await page.locator("#close").focus();
+    await expect(page.locator("#close")).toBeInViewport({ ratio: 1 });
+    const scrolled = await panel.evaluate((dialog) => {
+      const { top, bottom } = dialog.getBoundingClientRect();
+      return { top, bottom, scrollTop: dialog.scrollTop };
+    });
+    expect(scrolled.scrollTop).toBeGreaterThan(0);
+    expect(scrolled.top).toBe(top);
+    expect(scrolled.bottom).toBeLessThanOrEqual(260 - top);
+  } finally {
+    await app.close();
+  }
+});
+
 test.describe("the tables of design 6.5", () => {
   const near = (actual: Rect | null, expected: [number, number, number, number]): void => {
     expect(actual).not.toBeNull();
@@ -116,7 +175,7 @@ test.describe("the tables of design 6.5", () => {
     try {
       const { page } = app;
       near(await rectOf(page, "#length"), [8, 4, 344, 44]);
-      near(await rectOf(page, "#intent-box"), [8, 56, 128, 44]);
+      near(await rectOf(page, "#intent-box"), [8, 56, 120.8, 44]); // room-furniture D2: the narrower window pane (was 128)
       near(await rectOf(page, "#light"), [236, 56, 116, 52]);
       near(await rectOf(page, "#time"), [124, 560, 112, 36]);
       near(await rectOf(page, "#status"), [60, 596, 240, 36]);

@@ -26,6 +26,9 @@ const PURE_GRAVEYARD_FILES: readonly string[] = [
   "plan.ts",
   "tap-guard.ts",
   "place.ts",
+  "lamp.ts",
+  "sky.ts",
+  "falling-star.ts",
 ];
 
 /**
@@ -297,16 +300,40 @@ describe("the whole folder keeps its layers apart (R1.1, R1.3, R1.7, R1.8)", () 
     });
   }
 
-  it("no stylesheet removes the focus outline (task 15.3)", () => {
+  it("no stylesheet removes the focus outline (task 15.3), except the items' rectangle that the shaped outline replaces (R12.10)", () => {
     const css = sources.filter((s) => s.name.endsWith(".css"));
     expect(css.map((s) => s.name)).toContain("graveyard.css");
-    expect(css.filter((s) => OUTLINE_REMOVAL.test(s.code)).map((s) => s.name)).toEqual([]);
+    // night-and-graveyard R12.10: the one rule allowed to remove an outline is the items' own, and only while the stylesheet draws
+    // the shaped outline for both kinds of item and the forced-colours ring that stands in for it.
+    const ITEM_RULE = /#ui \.graveyard \.item:focus-visible,\s*#ui \.graveyard \.item\[data-card-open\]\s*\{\s*outline:\s*none;\s*\}/;
+    // Owner correction, 2026-11-28 (room-furniture R1.12): the usable Door's focus line is its own border in --g-focus, on the drawn Door's
+    // edge and open at the foot, so its outline is removed only in the same rule that turns that border on.
+    const DOOR_RULE = /#ui \.graveyard button\.door:focus-visible \{\s*outline: none;\s*border-color: var\(--g-focus\);\s*\}/;
+    const strip = (code: string): string => code.replace(ITEM_RULE, "").replace(DOOR_RULE, "");
+    expect(css.find((s) => s.name === "graveyard.css")?.code ?? "").toMatch(DOOR_RULE);
+    expect(css.filter((s) => OUTLINE_REMOVAL.test(strip(s.code))).map((s) => s.name)).toEqual([]);
+    const graveyard = css.find((s) => s.name === "graveyard.css")?.code ?? "";
+    if (ITEM_RULE.test(graveyard)) {
+      // Owner correction 1, round 4: the one ring that view-dom.ts moves to the focused item or the open card's item.
+      expect(graveyard).toMatch(/#ui \.graveyard \.item-ring\s*\{[^}]*stroke:\s*var\(--g-focus\);/);
+      expect(graveyard).toMatch(/#ui \.graveyard \.ring-line\s*\{\s*stroke-width:\s*6px;/);
+      const dom = sources.find((s) => s.name === "view-dom.ts")?.code ?? "";
+      expect(dom).toMatch(/matches\(":focus-visible"\)/);
+      expect(graveyard).toMatch(/@media \(forced-colors: active\)[\s\S]*\.item:focus-visible,\s*#ui \.graveyard \.item\[data-card-open\]\s*\{\s*outline:\s*3px solid Highlight;/);
+    }
   });
 
   it("the stylesheet draws the 3 px ivory ring and sets no transition or animation", () => {
     const css = sources.find((s) => s.name === "graveyard.css")?.code ?? "";
     expect(css).toMatch(/:focus-visible\s*\{[^}]*outline:\s*3px solid/);
-    expect(css).not.toMatch(/\b(?:transition|animation)\b/);
+    // night-and-graveyard R12.5: only the Place's sky moves (the beam, the grass, the falling star, the dawn fade); the view, its
+    // items and the card still appear at once. Every one of them stops under reduced motion.
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*\b(?:transition|animation)\b[^{}]*)\}/g)) {
+      const selector = (m[1] ?? "").trim();
+      expect(selector, selector).toMatch(/^(?:\.p-(?:beam|grass|fall|fall-head|sun|moon)(?:, \.p-glow)?|\[data-lamp="dark"\] \.p-grass|\.p-beam, \.p-grass, \.p-fall, \.p-fall-head, \.p-arrive|\.p-state-star\.p-arrive|\.p-sun, \.p-glow(?:, \.p-moon)?)$/);
+    }
+    // Owner correction after deployment, 2026-11-26: the moon's dawn fade joins the sun's and stops under reduced motion with it.
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.p-beam, \.p-grass, \.p-fall, \.p-fall-head, \.p-arrive \{ animation: none !important; \}\s*\.p-sun, \.p-glow, \.p-moon \{ transition: none !important; \}/);
   });
 
   it("no file, comments included, contains the trademark word", () => {

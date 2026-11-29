@@ -30,7 +30,9 @@ export const FLAME_LOOK: Readonly<Record<FlameMode, FlameLook>> = {
   unlit: { flameHeight: 0, flameBlue: 0, flameRagged: 0, flameGlow: 0, smoke: 0 },
   steady: { flameHeight: 1, flameBlue: 0, flameRagged: 0, flameGlow: 1, smoke: 0 },
   guttering: { flameHeight: 0.6, flameBlue: 0, flameRagged: 1, flameGlow: 0.55, smoke: 0 },
-  paused: { flameHeight: 0.35, flameBlue: 1, flameRagged: 0, flameGlow: 0.35, smoke: 0 },
+  // Owner correction, 2026-11-28 (task 14.2): the paused halo was too faint at 1x. flameGlow 0.35 becomes 0.75: the halo's opacity is 2.1 times
+  // and its drawn radius (scale 0.5 + 0.5 * glow) 1.3 times as large. The flame itself (`flameHeight` 0.35, blue) is unchanged.
+  paused: { flameHeight: 0.35, flameBlue: 1, flameRagged: 0, flameGlow: 0.75, smoke: 0 },
   smoke: { flameHeight: 0, flameBlue: 0, flameRagged: 0, flameGlow: 0, smoke: 1 },
 };
 
@@ -67,21 +69,31 @@ export const DIP_GLOW_FACTOR = 0.9;
 
 // --- the room (design 5.4), in room units ---
 
-/** The window pane: portrait, soft-edged, constant (F3). Room units. */
-export const WINDOW = { x: 240, y: 50, width: 120, height: 210, blur: 5 } as const;
+/** The window pane: portrait, soft-edged, constant (F3). Room units. Widened to 145 by room-furniture D2 (R2.1); its centre is x 300.5, y 155. */
+export const WINDOW = { x: 228, y: 50, width: 145, height: 210, blur: 5 } as const;
+
+/** The rim ellipse on top of the wax, in room units (R7.1). A drip starts on this ellipse. */
+export const RIM = { cx: 300, cy: 480, rx: 32, ry: 6 } as const;
+/** The candle body's x range (R7.2). Every point of a drip lies inside it. */
+export const BODY_X = { x0: 268, x1: 332 } as const;
 
 /**
  * The three drips (R4, design 5.5): a rounded runnel of wax with a bead at the end, hanging from the rim.
- * `x` is the centre, `length` runs from `DRIP_TOP_Y`, `width` is the bead. The lengths differ so each one reads on its own.
- * The first two sit on the edges of the candle, their beads bulging out of its outline; the third runs down the front.
+ * `x` is the centre, `length` runs from the rim ellipse at that x, `width` is the bead. The lengths differ so each one reads on its own.
+ * Owner correction, 2026-11-28 (night-and-graveyard R7.11): every drip starts on the near (front) half of the rim and runs down the front
+ * face, with every point at least DRIP_INSET (15% of the 64-unit body, 9.6 units) in from either side, so x 277.6 to 322.4. The centres are
+ * 301.5, 314.2 and 285 (were 276, 324 and 298, the first two on the side edges): beads 293.5 to 309.5, 306.2 to 322.2 and 278 to 292.
+ * The lengths, their order, the widths and the quarter marks are unchanged; the beads sit at different heights so none touches another.
  */
-export const DRIP_TOP_Y = 478;
 export const DRIPS = [
-  { x: 272, length: 78, width: 18 },
-  { x: 328, length: 112, width: 18 },
-  { x: 296, length: 58, width: 15 },
+  { x: 301.5, length: 62, width: 16 },
+  { x: 314.2, length: 82, width: 16 },
+  { x: 285, length: 50, width: 14 },
 ] as const;
-
+/** 15% of the candle body's 64-unit width: no drip point lies nearer than this to either side (R7.11). */
+export const DRIP_INSET = 9.6;
+/** 6 CSS px at the 1280 x 800 reference scale of 0.8. */
+export const DRIP_CLEARANCE = 7.5;
 /** Full candle height. The drawn height is `CANDLE_H * waxHeight` (R3.7). */
 export const CANDLE_H = 420;
 /** Full body height in the larger landscape composition. */
@@ -89,18 +101,97 @@ export const LANDSCAPE_CANDLE_H = 550;
 /** The wax ends in the landscape dish, above the time band. */
 export const LANDSCAPE_WAX_BASE_Y = 882;
 /** Framed window after its landscape transform, in room units. */
-export const LANDSCAPE_WINDOW = { x: 105, y: 24, width: 120, height: 125 } as const;
+export const LANDSCAPE_WINDOW = { x: -75, y: 44, width: 243, height: 275 } as const;
 /** Raw JavaScript and CSS budget for the production build. */
-export const MAX_BUILT_CODE_BYTES = 130_000;
+export const MAX_BUILT_CODE_BYTES = 185_000;
+/** The combined element ceiling at maximum content (scene, ghosts, Place and the graveyard's ring), and the stop-and-report lines (room-furniture R8.2). */
+export const MAX_ELEMENTS = 560;
+export const REPORT_AT = { bytes: 180_000, elements: 550 } as const;
+/**
+ * The stub shelf (room-furniture D3, R4), drawn in compact room units at {10, 574, 150, 54}; in the landscape composition CSS moves
+ * it by (`landscapeDx`, `landscapeDy`). `cap` is the stubs drawn (`DEFAULT_LIMITS.K`); the rest
+ * are not drawn and not written as text (the count lives in the graveyard). Stubs are `stubW` wide on a `pitch`, the first at
+ * `stubX`; the board is `boardW` wide from `boardX`. `heights` are the stubs' heights in room units.
+ * Owner correction, 2026-11-28 (R4.9): in the landscape composition the shelf is moved by (190, -514), so the board starts at x 204, 36 units
+ * right of the window frame (right edge 168), and its front edge is drawn 12 high instead of 6 and its brackets 1.5 times as tall (CSS scales
+ * those parts about their own top edge), so an empty board reads as a shelf. The landscape rectangle is `landscape`: {200, 60, 150, 63}.
+ */
+export const SHELF = {
+  x: 10, y: 574, w: 150, h: 54, landscapeDx: 190, landscapeDy: -514, cap: 4,
+  stubX: 18, stubW: 24, pitch: 34, boardX: 14, boardW: 142, heights: [34, 29, 33, 31],
+  landscape: { x: 200, y: 60, w: 150, h: 63 }, landscapeFrontScale: 2, landscapeIronScale: 1.5,
+} as const;
+/**
+ * The book shelf (room-furniture D3, R5), drawn in compact room units inside {103, 284, 57, 64}, narrowed by owner decision 2026-11-27 so it
+ * ends at x 160 and lies outside the candle keep-clear box; the landscape composition draws `BOOK_SHELF_WIDE` instead
+ * (owner correction, 2026-11-28) and hides this group. The
+ * objects stand on `base` (333, the board's back edge): top face 333 to 336, front edge 336 to 342, brackets 342 to 348 (the
+ * rectangle's bottom). Owner correction, 2026-11-28 (task 14.3, R5.13): four upright books of different heights and widths (the tallest 46,
+ * at most a quarter of the Door's 240) and one lying flat (`flat`) at the right end; the jar and its cork were dropped to make room. `colour`
+ * indexes `SPINES`; the compact room has no spare width for a fifth upright book at a readable size.
+ */
+export const BOOK_SHELF = {
+  x: 103, y: 284, w: 57, h: 64, base: 333, boardX: 104, boardW: 56, bracketW: 12, bracketX: [108, 146],
+  books: [
+    { x: 106, w: 10, h: 46, colour: 0 }, { x: 117, w: 8, h: 33, colour: 1 }, { x: 126, w: 11, h: 41, colour: 2 }, { x: 138, w: 7, h: 28, colour: 4 },
+    { x: 146, w: 13, h: 6, colour: 3, flat: true },
+  ],
+  bandOffset: 8, bandH: 4,
+} as const;
+/**
+ * The landscape book shelf (owner correction, 2026-11-28, R5.10, R5.13 and R5.14, tasks 14.3 and 14.4): its own drawing in landscape room
+ * units, in the group `bookshelf-wide` (hidden in the compact composition). Task 14.4 moved it right of the candle's column guard (x 426)
+ * and task 14.3 scaled it to the books: the tallest is 60 units, a quarter of the Door's 240. The rectangle is
+ * {444, 496, 108, 81}: the board's top face stands at `base` (556), 3 high, the front edge 559 to 567 and the brackets 567 to 577, so the shelf
+ * ends 67 units above the Door's arch (y 644). Five upright books of different heights and widths and one (the last, `flat`) lying on the
+ * board. `colour` indexes `SPINES`. Each upright book has two bands across the spine (`bands`: offset from the top and height); the flat book has none.
+ */
+export const BOOK_SHELF_WIDE = {
+  x: 444, y: 496, w: 108, h: 81, base: 556, boardX: 446, boardW: 104, topH: 3, frontH: 8, bracketH: 10, bracketW: 16, bracketX: [454, 520],
+  books: [
+    { x: 448, w: 12, h: 50, colour: 0 }, { x: 461, w: 16, h: 60, colour: 1 }, { x: 478, w: 10, h: 42, colour: 2 },
+    { x: 489, w: 14, h: 54, colour: 4 }, { x: 504, w: 11, h: 36, colour: 3 }, { x: 517, w: 30, h: 8, colour: 0, flat: true },
+  ],
+  bands: [{ offset: 8, h: 4 }, { offset: 17, h: 3 }],
+} as const;
+/**
+ * The five spine tokens (owner correction, 2026-11-28, R5.11 and R5.13, task 14.3): oxblood, bottle green, dull navy, ochre and worn brown,
+ * muted and old. Indexed by a book's `colour`.
+ */
+export const SPINES = ["--set-spine-red", "--set-spine-green", "--set-spine-blue", "--set-spine-ochre", "--set-spine-brown"] as const;
+/**
+ * The cobweb (R5.5, R6; owner decision 2026-11-27): a quarter fan from the hub, `radius` 70, five spokes at these angles measured from the positive x axis in room
+ * units (y down, so 100 to 180 degrees point down and to the left, into the room from a hub on the right edge) and three sagging rings.
+ * Owner correction, 2026-11-28 (R5.12): in the landscape composition CSS scales it by `landscapeScale` (1.5, radius 105) about its hub and
+ * puts the hub at (620, 16), so every point lies inside the viewport (y 0 is the top at 1280 x 800, 1920 x 1080 and 3840 x 2160). The spider
+ * and its thread move by (`landscapeDx` 20, `landscapeDy` -250) with the hub. The hub is 20 units right of the compact one so the web (x 515
+ * to 620) leaves room between the stub shelf and itself for one ghost area (150 wide).
+ */
+export const COBWEB = {
+  hub: { x: 600, y: 266 }, landscapeHub: { x: 620, y: 16 }, landscapeDx: 20, landscapeDy: -250, landscapeScale: 1.5, radius: 70,
+  angles: [100, 120, 140, 160, 180], rings: [24, 46, 68], sag: 1.5, pull: 0.9,
+} as const;
+/**
+ * The spider (room-furniture R6, D4): it shows the share of the pause allowance used. The thread hangs from the web at (`x`, `anchorY`), a
+ * point on the web's horizontal spoke; the spider's body centre rests `rest` units below it and CSS lowers it `travel` units straight down.
+ * `strip` is the swept rectangle (body, legs and the moving part of the thread) in compact room units: its top-left corner is the rest point
+ * (558, 331); the spider is drawn at x 574, the strip's middle. In landscape the rig moves up by `COBWEB.landscapeDy` with the web.
+ * `steps` is the quantisation of the level: one step per room unit of travel, or 8 under reduced motion.
+ */
+export const SPIDER = {
+  x: 574, anchorY: 266, rest: 65, travel: 170, steps: 170, reducedSteps: 8,
+  strip: { x: 558, y: 331, w: 32, h: 200 }, landscapeStrip: { x: 578, y: 81, w: 32, h: 200 },
+  body: { cy: 337, rx: 5, ry: 6 },
+} as const;
 /** The candle's base, the drip clip line and the top of the time-text zone. */
 export const FLOOR_Y = 900;
 /** The stub of an ended candle. */
 export const STUB_H = 28;
 
-// --- the cooling glow (costume review, task 23) ---
+// --- the ember (R11A.3) ---
 
 /**
- * The cooling glow on the wick tip (design 5.7). It shows the break ("the wax cools", brief section 3), so it maps to state
- * although it is not a row in the brief section 4 table. Large enough to read as a glow on the stub's rim at 360 x 640.
+ * The ember on the wick tip: the watch has just ended (the first 10 s of `burned-out` in this page). 12 units across, three times
+ * the wick's 4 units, so it stays on the wick tip and off the wax.
  */
-export const EMBER = { cx: 300, cy: 456, r: 15 } as const;
+export const EMBER = { cx: 300, cy: 458, r: 6 } as const;

@@ -22,8 +22,10 @@ import {
   storedState,
   toPage,
   viewOf,
+  VIEWPORTS,
   withDistractions,
 } from "./graveyard-fixtures";
+import { luminance, ratio, rgbAt } from "./room-art-fixtures";
 import type { Rect, Stage } from "./graveyard-fixtures";
 
 test.describe.configure({ mode: "parallel" });
@@ -322,10 +324,16 @@ test.describe("E5: reduced motion, the drift, ghosts off and the view", () => {
         await openView(page);
         expect(await viewOf(page)).toBe("graveyard");
         expect((await readGhosts(page)).ghosts).toHaveLength(0);
-        expect(await page.evaluate(() => document.querySelector("#graveyard")?.getAnimations({ subtree: true }).length)).toBe(0);
+        // The view itself appears and goes with no transition; only the Place's sky moves (night-and-graveyard R3, R4, R6), and
+        // under reduced motion nothing does.
+        const viewAnimations = () => page.evaluate(() => (document.querySelector("#graveyard")?.getAnimations({ subtree: true }) ?? [])
+          .filter((a) => !((a.effect as KeyframeEffect | null)?.target?.closest("svg.place"))).length);
+        const skyAnimations = () => page.evaluate(() => (document.querySelector("#graveyard svg.place")?.getAnimations({ subtree: true }) ?? []).length);
+        expect(await viewAnimations()).toBe(0);
+        if (reducedMotion) expect(await skyAnimations()).toBe(0);
         await press(page, "g");
         expect(await viewOf(page)).toBe("room");
-        expect(await page.evaluate(() => document.querySelector("#graveyard")?.getAnimations({ subtree: true }).length)).toBe(0);
+        expect(await viewAnimations()).toBe(0);
         expect((await readGhosts(page)).ghosts).toHaveLength(3);
       } finally {
         await app.close();
@@ -356,3 +364,110 @@ async function setLayerProbe(page: Page): Promise<void> {
     }).observe(svg, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
   });
 }
+
+// --- night-and-graveyard R11A.5 (task 16A.4): the ghosts at dawn ----------------------------------------------------------------
+
+test.describe("R11A.5, R11A.8: at dawn the session's ghosts stay where they were, paler, drifting a third as far", () => {
+  for (const viewport of [VIEWPORTS.desktop, VIEWPORTS.phone]) {
+    test(`${viewport.width} x ${viewport.height}: same count and positions as lit, lower opacity, a third of the drift, outline 3:1 on the dawn room`, async ({ browser }) => {
+      const read = async (phase: "lit" | "burned-out") => {
+        const app = await openGraveyardApp(browser, { fixture: withDistractions(21, phase), viewport });
+        try {
+          const { page } = app;
+          const seen = await readGhosts(page);
+          const look = await page.evaluate(() => {
+            const layer = document.querySelector("#ghost-root svg");
+            const body = document.querySelector("#ghost-root .ghost .body");
+            const drifts = [...document.querySelectorAll("#ghost-root .drift")];
+            return {
+              dawn: layer?.getAttribute("data-dawn") ?? null,
+              fill: body ? Number(getComputedStyle(body).fillOpacity) : NaN,
+              stroke: body ? Number(getComputedStyle(body).strokeOpacity) : NaN,
+              strokeColour: body ? getComputedStyle(body).stroke : "",
+              driftNames: [...new Set(drifts.map((d) => getComputedStyle(d).animationName))],
+              driftAnimations: drifts.reduce((n, d) => n + d.getAnimations().length, 0),
+            };
+          });
+          let moved = 0;
+          let contrast = Infinity;
+          {
+            // R11A.8: how far the drawn boxes move over 1.5 s of real time (the drift is a CSS animation on the real clock).
+            const before = seen.ghosts.map((g) => g.rect);
+            await page.waitForTimeout(1500);
+            const after = (await readGhosts(page)).ghosts.map((g) => g.rect);
+            moved = Math.max(...after.map((r, i) => Math.hypot(r.x - (before[i]?.x ?? r.x), r.y - (before[i]?.y ?? r.y))));
+          }
+          if (phase === "burned-out") {
+            // The outline against the dawn room behind each ghost: the brightest room pixel inside the ghost's box, with the layer hidden.
+            const hide = await page.addStyleTag({ content: "#ghost-root { visibility: hidden !important }" });
+            const png = await page.screenshot({ animations: "disabled" });
+            await hide.evaluate((el) => (el as Element).remove());
+            const stroke = (look.strokeColour.match(/\d+/g) ?? []).slice(0, 3).map(Number) as [number, number, number];
+            for (const g of seen.ghosts) {
+              let brightest: [number, number, number] = [0, 0, 0];
+              for (let y = Math.max(0, Math.ceil(g.rect.y)); y < Math.min(viewport.height, g.rect.y + g.rect.h); y += 2) {
+                for (let x = Math.max(0, Math.ceil(g.rect.x)); x < Math.min(viewport.width, g.rect.x + g.rect.w); x += 2) {
+                  const c = rgbAt(png, x, y);
+                  if (luminance(c) > luminance(brightest)) brightest = c;
+                }
+              }
+              const blended = stroke.map((v, i) => look.stroke * v + (1 - look.stroke) * (brightest[i] ?? 0)) as [number, number, number];
+              contrast = Math.min(contrast, ratio(blended, brightest));
+            }
+          }
+          return { seen, look, moved, contrast };
+        } finally {
+          await app.close();
+        }
+      };
+      const lit = await read("lit");
+      const dawn = await read("burned-out");
+      const plan = (r: typeof lit) => ({ ghosts: r.seen.ghosts.map(({ slot, index, size, rest }) => ({ slot, index, size, rest })), mark: r.seen.mark.text, shown: r.seen.mark.shown });
+      expect(dawn.seen.ghosts).toHaveLength(G);
+      expect(plan(dawn)).toEqual(plan(lit));
+      expect([lit.look.dawn, dawn.look.dawn]).toEqual(["false", "true"]);
+      expect([lit.look.fill, lit.look.stroke]).toEqual([0.55, 0.8]);
+      expect(dawn.look.fill).toBeLessThan(lit.look.fill);
+      expect(dawn.look.stroke).toBeLessThan(lit.look.stroke);
+      expect(lit.look.driftNames).toEqual(["ghost-drift"]);
+      expect(lit.look.driftAnimations).toBe(G);
+      expect(dawn.look.driftNames).toEqual(["ghost-drift-dawn"]);
+      expect(dawn.look.driftAnimations).toBe(G);
+      // R11A.8: the boxes still move at dawn, by at most a third of the lit movement over the same 1.5 s (0.4 px slack for the different start phase).
+      expect(lit.moved).toBeGreaterThan(0);
+      expect(dawn.moved).toBeGreaterThan(0);
+      expect(dawn.moved).toBeLessThanOrEqual(lit.moved / 3 + 0.4);
+      console.log("R11A.8", viewport, { litMoved: Math.round(lit.moved * 1000) / 1000, dawnMoved: Math.round(dawn.moved * 1000) / 1000 });
+      console.log("R11A.5", viewport, { fill: dawn.look.fill, stroke: dawn.look.stroke, worstOutlineContrast: Math.round(dawn.contrast * 100) / 100 });
+      expect(dawn.contrast).toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  test("a new session lit after the dawn brings back the lit opacity and the drift", async ({ browser }) => {
+    const app = await openGraveyardApp(browser, { fixture: withDistractions(3, "burned-out") });
+    try {
+      const { page } = app;
+      await expect(page.locator("#ghost-root svg")).toHaveAttribute("data-dawn", "true");
+      await page.locator("#light").click();
+      await settle(page);
+      await expect(page.locator("#ghost-root svg")).toHaveAttribute("data-dawn", "false");
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("R11A.8: under reduced motion the dawn ghosts do not move", async ({ browser }) => {
+    const app = await openGraveyardApp(browser, { fixture: withDistractions(21, "burned-out"), viewport: VIEWPORTS.desktop, reducedMotion: true });
+    try {
+      const { page } = app;
+      await expect(page.locator("#ghost-root svg")).toHaveAttribute("data-dawn", "true");
+      const before = (await readGhosts(page)).ghosts.map((g) => g.rect);
+      await page.waitForTimeout(1500);
+      const after = (await readGhosts(page)).ghosts.map((g) => g.rect);
+      expect(after).toEqual(before);
+      expect(await page.evaluate(() => [...document.querySelectorAll("#ghost-root .drift")].reduce((n, d) => n + d.getAnimations().length, 0))).toBe(0);
+    } finally {
+      await app.close();
+    }
+  });
+});

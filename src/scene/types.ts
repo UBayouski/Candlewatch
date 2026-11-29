@@ -3,6 +3,13 @@ import type { State } from "../engine";
 /** Optional caller content for the accessible name (R10.1, CR-S1). A plain string; the scene knows nothing about its meaning. */
 export interface SceneExtra {
   readonly labelSuffix: string;
+  /** Today's stubs, from the history (R10.4); the scene draws at most `SHELF.cap` and writes no text for the rest. Absent: not written. */
+  readonly todaysStubCount?: number;
+  /**
+   * Whether the book shelf is drawn (room-furniture R3.8, owner decision 2026-11-27). The caller decides from the viewport; the scene
+   * only writes `data-bookshelf="on" | "off"`. Absent: not written, and the book shelf shows.
+   */
+  readonly bookShelf?: boolean;
 }
 
 /** The five flames (R5.1). */
@@ -40,8 +47,11 @@ export interface SceneModel {
   readonly lightRadius: number;
   /** 0 or 1. */
   readonly dawn: number;
-  /** `isBreak(state, now)`. */
-  readonly cooling: boolean;
+  /** The window moon's centre in compact window units, quantised to 0.5 (see `windowMoonPosition`). */
+  readonly moonX: number;
+  readonly moonY: number;
+  /** [0, 1] the share of the pause allowance used while paused, else 0; quantised to 1/170 (1/8 under reduced motion). */
+  readonly spiderLevel: number;
   // --- motion (zero or false under reduced motion) ---
   /** [-12, 12] degrees. */
   readonly flickerLean: number;
@@ -81,6 +91,9 @@ export const RANGES = {
   stub: [0, 1],
   lightRadius: [0, 1],
   dawn: [0, 1],
+  moonX: [250, 351.5],
+  moonY: [70, 265],
+  spiderLevel: [0, 1],
   flickerLean: [-12, 12],
   flickerHeight: [-0.6, 0.2],
   flickerGlow: [-0.6, 0.25],

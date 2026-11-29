@@ -85,7 +85,6 @@ describe("custom properties (design 6.2)", () => {
     "--stub",
     "--light-radius",
     "--dawn",
-    "--cooling",
     "--flicker-lean",
     "--flicker-height",
     "--flicker-glow",
@@ -135,7 +134,7 @@ describe("one thing per element (F4, F6)", () => {
     expect(rule('.candle-scene[data-phase="snuffed"]')).toContain("--wl: var(--wl-snuffed)");
     expect(rgb(palette("--room-dawn-warmth"))).toEqual(warmth);
     expect(rule(".window-dawn")).toContain("var(--dawn)");
-    expect(rule(".zone-dawn")).toContain("var(--dawn)");
+    expect(CSS).not.toContain(".zone-dawn");
   });
 
   it(".halo is the only reader of the flame glow", () => {
@@ -156,20 +155,21 @@ describe("one thing per element (F4, F6)", () => {
     expect(rule(".drip-3")).toContain("var(--drips) - 2");
   });
 
-  it("the zone is two flat fills: rest and dawn, each with a soft shadow of itself above the floor line", () => {
-    // The fills are flat (the contrast handoff of R7.8 is unchanged: the shadow lies above y = 900, never over the text area).
+  it("the zone is one flat rest fill with a fixed short shadow of itself, in every phase (R11A.1)", () => {
+    // The fill is flat (the contrast handoff of R7.8: the shadow lies above y = 900, never over the text area).
     expect(rule(".zone-rest")).toContain("fill: var(--zone-bg-darkest);");
-    expect(rule(".zone-dawn")).toContain("fill: var(--zone-bg-brightest)");
-    // The top edge melts into the room: the shadow is the band's own colour, moved up, so it cannot cover the band.
-    // The rest band's shadow fades out as the dawn band (drawn over it) fades in, so a dark halo never shows at dawn.
-    expect(rule(".zone-rest")).toMatch(/filter:\s*drop-shadow\(0 -\d+px \d+px color-mix\(in srgb, var\(--zone-bg-darkest\) calc\(\(1 - var\(--dawn\)\) \* 100%\), transparent\)\)/);
-    expect(rule(".zone-dawn")).toMatch(/filter:\s*drop-shadow\(0 -\d+px \d+px var\(--zone-bg-brightest\)\)/);
+    // The top edge melts into the room: the shadow is the band's own colour, moved up, so it cannot cover the band. It does not follow --dawn.
+    expect(rule(".zone-rest")).toMatch(/filter:\s*drop-shadow\(0 -2px 3px var\(--zone-bg-darkest\)\)/);
+    expect(rule(".zone-rest")).not.toContain("--dawn");
+    expect(CSS).not.toContain("zone-bg-brightest");
   });
 
   it("frames the lit table and dish in landscape with a separate lip and rim", () => {
     expect(CSS).not.toMatch(/--(table|dish|floor)\b|\.(table|dish|floor)\b/);
     expect(rule(".candle-scene[data-landscape] .t-lip")).toContain("height: 3.4px");
-    expect(rule(".candle-scene[data-landscape] .h-rim")).toContain("ry: 8px");
+    // night-and-graveyard R7.5: the rim sits higher and flatter over the deeper near rim; the recess is wider than the wax.
+    expect(rule(".candle-scene[data-landscape] .h-rim")).toContain("ry: 6px");
+    expect(rule(".candle-scene[data-landscape] .h-in")).toContain("rx: 60px");
   });
 
   it("defines the visually-hidden class for the placeholder heading", () => {
@@ -185,10 +185,9 @@ describe("palette and contrast (R7.7, R7.8)", () => {
   const roomDark = palette("--room-bg-darkest");
   const roomBright = palette("--room-bg-brightest");
   const zoneDark = palette("--zone-bg-darkest");
-  const zoneBright = palette("--zone-bg-brightest");
 
-  it("publishes the four handoff colours", () => {
-    expect([roomDark, roomBright, zoneDark, zoneBright]).toEqual(["#05070d", "#566683", "#080b12", "#4b4358"]);
+  it("publishes the three handoff colours", () => {
+    expect([roomDark, roomBright, zoneDark]).toEqual(["#05070d", "#566683", "#080b12"]);
     expect(ivory).toBe("#efe6cf");
   });
 
@@ -217,7 +216,6 @@ describe("palette and contrast (R7.7, R7.8)", () => {
       ["room darkest", roomDark, 16.2],
       ["room brightest", roomBright, 4.66],
       ["zone darkest", zoneDark, 15.83],
-      ["zone brightest", zoneBright, 7.53],
     ];
     for (const [name, colour, expected] of figures) {
       const ratio = contrast(ivory, colour);
@@ -234,7 +232,6 @@ describe("palette and contrast (R7.7, R7.8)", () => {
   it("text at least as bright as ivory keeps 4.5:1 on the zone (the handoff rule)", () => {
     const brightest = "#ffffff";
     expect(luminance(ivory)).toBeCloseTo(0.7945, 3);
-    expect(contrast(brightest, zoneBright)).toBeGreaterThan(contrast(ivory, zoneBright));
     expect(contrast(brightest, zoneDark)).toBeGreaterThan(contrast(ivory, zoneDark));
   });
 
@@ -258,11 +255,10 @@ describe("palette and contrast (R7.7, R7.8)", () => {
     expect(rule(".st-window-night")).toBe("stop-color: var(--window-night);");
   });
 
-  it("the drips are filled wax with an outline, not a bare stroke", () => {
+  it("the drips use a wax fill with a darker edge", () => {
     const body = rule(".drip");
-    expect(body).toContain("fill: var(--wax-ivory)");
-    expect(body).toContain("stroke: var(--wax-shade)");
-    expect(body).not.toContain("fill: none");
+    expect(body).toContain("fill: url(#cw-drip-wax)");
+    expect(rule(".st-drip-edge")).toContain("var(--wax-shade)");
   });
 });
 
@@ -279,6 +275,15 @@ describe("review changes (task 23)", () => {
     expect(CSS).not.toMatch(/--halo-blue/);
   });
 
+  it("the ember is hidden at rest and fades over 10 s under data-ember=on, and is still under reduced motion (R11A.3, R11A.4)", () => {
+    expect(rule(".ember")).toContain("opacity: 0");
+    expect(rule(".candle-scene[data-settled=\"true\"][data-ease=\"true\"][data-ember=\"on\"] .ember")).toContain("animation: ember-fade 10s linear forwards");
+    expect(CSS).toMatch(/@keyframes ember-fade \{\s*from \{ opacity: 1; \}\s*to \{ opacity: 0; \}\s*\}/);
+    expect(CSS).not.toContain("--cooling");
+    // The existing reduced-motion rule removes every animation, so the ember stays at opacity 0.
+    expect(CSS).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*animation: none !important/);
+  });
+
   it("the ember has a strong mid stop and an opaque centre", () => {
     expect(rule(".st-ember-in")).toContain("stop-opacity: 1");
     expect(rule(".st-ember-mid")).toMatch(/stop-opacity:\s*0\.[7-9]/);
@@ -287,8 +292,26 @@ describe("review changes (task 23)", () => {
 });
 
 describe("room-art: static setting and light rules",()=>{
- it("has exactly the thirty scene-owned tokens within the room luminance stops",()=>{
-  const tokens=declarations.filter(d=>d.name.startsWith("--set-"));expect(tokens).toHaveLength(30);
+ // Owner correction, 2026-11-28 (room-furniture R5.11, R5.13): the five spine colours are muted and clearly below the flame in brightness and colourfulness.
+ it("keeps each spine below the flame in brightness and chroma and away from the flame, wax and amber colours",()=>{
+  const spines=["--set-spine-red","--set-spine-green","--set-spine-blue","--set-spine-ochre","--set-spine-brown"].map(n=>[n,palette(n)] as const);
+  const chroma=(h:string)=>{const c=rgb(h);return Math.max(...c)-Math.min(...c);};
+  const value=(h:string)=>Math.max(...rgb(h));
+  const flame=["--flame-amber-outer","--flame-amber-mid","--flame-core"].map(palette);
+  const amber=palette("--flame-amber-outer");
+  for(const [name,hex] of spines){
+   expect(value(hex),`${name} brightness`).toBeLessThanOrEqual(value(amber)*0.7);
+   expect(luminance(hex),`${name} luminance`).toBeLessThan(luminance(palette("--flame-amber-mid"))*0.35);
+   expect(chroma(hex),`${name} chroma`).toBeLessThanOrEqual(chroma(amber)*0.6);
+   for(const f of [...flame,palette("--wax-ivory"),palette("--wax-shade"),palette("--halo")]){
+    const a=rgb(hex),b=rgb(f);
+    expect(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),`${name} against ${f}`).toBeGreaterThan(100);
+   }
+   expect(usesVar(name),name).toBe(true);
+  }
+ });
+ it("has exactly the thirty-five scene-owned tokens (30 + the five spine tokens, owner corrections 2026-11-28) within the room luminance stops",()=>{
+  const tokens=declarations.filter(d=>d.name.startsWith("--set-"));expect(tokens).toHaveLength(35);
   for(const t of tokens){expect(luminance(t.value),t.name).toBeGreaterThanOrEqual(luminance(palette("--room-bg-darkest")));expect(luminance(t.value),t.name).toBeLessThanOrEqual(luminance(palette("--room-bg-brightest")));}
  });
  it("keeps setting descendants static and free of model variables",()=>{
@@ -303,9 +326,20 @@ describe("room-art: static setting and light rules",()=>{
   expect(rule('.candle-scene[data-settled="true"][data-ease="true"]')).toContain("transition: --wl-k 3s ease");
   expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transition: none !important/);
  });
+ it("lifts the drawn Door by --door-lift room units and never eases it (R9.2, R9.6)",()=>{
+  expect(rule(".door-wood")).toContain("translateY(calc(var(--door-lift, 0) * -1px))");
+  expect(rule(".door-wood")).not.toMatch(/transition|animation/);
+ });
+ it("draws the Door's iron bar and brackets only while a session runs, from the existing data-phase (owner correction 1)",()=>{
+  for(const part of [".w-bar",".w-brackets"])expect(rule(part)).toContain("display: none");
+  for(const phase of ["lit","paused"])for(const part of ["w-bar","w-brackets"])expect(CSS).toContain(`.candle-scene[data-phase="${phase}"] .${part}`);
+  for(const phase of ["idle","burned-out","snuffed"])expect(CSS).not.toContain(`.candle-scene[data-phase="${phase}"] .w-bar`);
+  expect(rule(".w-mortar")).toContain("var(--set-joint)");
+  expect(rule(".w-bar")).not.toMatch(/animation|transition|filter/);
+ });
  it("hides both pool holes in idle and drops setting/tint in forced colours",()=>{
   for(const cls of ["pool","pool-tint"])expect(rule(`.candle-scene[data-phase="idle"] .${cls}`)).toContain("display: none");
-  expect(CSS).toMatch(/@media \(forced-colors: active\)[\s\S]*\.setting, \.warm-tint, \.door-wood, \.stars \{ display: none/);
+  expect(CSS).toMatch(/@media \(forced-colors: active\)[\s\S]*\.setting, \.warm-tint, \.door-wood, \.stars, \.spider-rig \{ display: none/); // the spider now sits above the night layer (room-furniture owner item 4)
   expect(CSS).toMatch(/@media \(forced-colors: active\)[\s\S]*\.candle-scene\[data-landscape\] \.holder-foreground \{ display: none/);
   expect(rule(".h-shadow")).toContain("display: none");
  });

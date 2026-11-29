@@ -68,6 +68,39 @@ describe("the ghost's outline against the room (non-text, 3:1)", () => {
   });
 });
 
+describe("the paler ghost at dawn (night-and-graveyard R11A.5)", () => {
+  // The dawn room behind a ghost is a setting colour lit by the window shaft, and every such colour lies between the room's darkest
+  // and brightest published stops, so the two bounds are the extremes to check.
+  const DAWN_STROKE = Number(value(ghostsCss, "--ghost-stroke-opacity-dawn"));
+  const DAWN_FILL = Number(value(ghostsCss, "--ghost-opacity-dawn"));
+
+  it("publishes lower values than the lit ghost: fill 0.45 (raised from 0.3), stroke 0.62 (raised from 0.55, which gave 2.77 on the brightest bound)", () => {
+    expect([DAWN_FILL, DAWN_STROKE]).toEqual([0.45, 0.62]);
+    expect(DAWN_FILL).toBeLessThan(FILL_OPACITY);
+    expect(DAWN_STROKE).toBeLessThan(STROKE_OPACITY);
+    const [bright] = ROOM.map(([, room]) => room);
+    if (!bright) throw new Error("missing brightest room");
+    expect(contrast(over(STROKE, 0.55, bright), bright)).toBeLessThan(3);
+  });
+
+  it.each(ROOM)("the pale stroke is at least 3:1 on %s, and stands out from the pale fill", (_name, room) => {
+    expect(contrast(over(STROKE, DAWN_STROKE, room), room)).toBeGreaterThanOrEqual(3);
+    expect(contrast(over(STROKE, DAWN_STROKE, over(FILL, DAWN_FILL, room)), room)).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(ROOM)("the eyes on the pale body are at least 3:1 on %s (0.3 gave 1.97 on the darkest)", (_name, room) => {
+    const eye = hex(value(ghostsCss, "--ghost-eye"));
+    expect(contrast(eye, over(FILL, DAWN_FILL, room))).toBeGreaterThanOrEqual(3);
+    expect(contrast(eye, over(FILL, 0.3, hex("#05070d")))).toBeLessThan(3);
+  });
+
+  it("is 3.08 on the brightest background and 7.09 on the darkest", () => {
+    const [bright, dark] = ROOM.map(([, room]) => contrast(over(STROKE, DAWN_STROKE, room), room));
+    expect(bright).toBeCloseTo(3.08, 2);
+    expect(dark).toBeCloseTo(7.09, 2);
+  });
+});
+
 it("room-art: the eyes on the composed body have at least 3:1 contrast",()=>{
  const bright=ROOM[0]?.[1];if(!bright)throw new Error("missing brightest room");
  const body=over(FILL,FILL_OPACITY,bright);

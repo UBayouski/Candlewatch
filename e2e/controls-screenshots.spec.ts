@@ -1,4 +1,4 @@
-// The 20 screenshots of the controls (controls-and-access design 14, requirement R15.3):
+// The 22 screenshots of the controls (20, plus the two Door focus captures of the owner correction of 2026-11-28) (controls-and-access design 14, requirement R15.3):
 // docs/screenshots/controls-<screen>-<desktop|phone>[-reduced].png. The tests do not compare pixels.
 //
 // Writing into docs/screenshots needs an explicit opt-in: set CANDLEWATCH_SHOTS=1 (PowerShell: $env:CANDLEWATCH_SHOTS = "1").
@@ -73,6 +73,17 @@ const SCREENS: Shot[] = [
     },
   },
   { screen: "focus-pause", fixture: FIXTURES.litHalf, prepare: (page) => press(page, "Tab") },
+  // Owner correction, 2026-11-28 (room-furniture R1.12, R9.3): keyboard focus on the Door in idle; the line follows the arch and the jambs
+  // and ends at the floor line.
+  {
+    screen: "door-focus",
+    fixture: FIXTURES.idle,
+    prepare: async (page) => {
+      for (let i = 0; i < 12 && !(await page.evaluate(() => document.activeElement?.id === "door")); i++) await press(page, "Tab");
+      await expect(page.locator("#door")).toBeFocused();
+      expect(await page.locator("#door").evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+    },
+  },
   { screen: "snuff-dialog", fixture: FIXTURES.litHalf, prepare: (page) => press(page, "Escape"), reduced: true, sizes: ["desktop"] },
   {
     screen: "settings-off",
@@ -102,9 +113,9 @@ const SHOTS = SCREENS.flatMap((s) =>
   (s.sizes ?? (["desktop", "phone"] as const)).map((size) => ({ ...s, size, file: `controls-${s.screen}-${size}${s.reduced ? "-reduced" : ""}.png` })),
 );
 
-test("there are 20 screenshots to take", () => {
-  expect(SHOTS).toHaveLength(20);
-  expect(new Set(SHOTS.map((s) => s.file)).size).toBe(20);
+test("there are 22 screenshots to take", () => {
+  expect(SHOTS).toHaveLength(22);
+  expect(new Set(SHOTS.map((s) => s.file)).size).toBe(22);
 });
 
 for (const shot of SHOTS) {

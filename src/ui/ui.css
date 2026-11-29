@@ -73,7 +73,7 @@
 /* --- placed elements: every one sits at a rectangle the layout computed --- */
 #length,
 #length .cell,
-#length .custom-cell,
+#length .custom-box,
 #length-error,
 #intent-box,
 #light,
@@ -262,14 +262,64 @@
   opacity: 1;
 }
 
+/* The custom field fills its box; the unit "min" is the box's own text after the field's text. The field's text (the digits, or
+   "__" when it is empty and not focused) and the unit are centred as one group with a 6 px gap: apply.ts writes the measured
+   widths of the digits (--dw), the placeholder (--pw) and the unit (--uw) on the box. Focused and empty, the "__" is hidden and
+   the caret stands where the first digit will appear, 6 px before the unit. --bw is the field's own border width. */
+#ui .custom-box {
+  --gap: 6px;
+  --gw: var(--dw, 0px);
+  --group: calc(var(--gw) + var(--gap) + var(--uw, 0px));
+  display: block;
+}
+
+#ui .custom-box:has(> .custom-cell:placeholder-shown:not(:focus)) {
+  --gw: var(--pw, 0px);
+}
+
 #ui .custom-cell {
-  padding: 0 2px;
+  --bw: 2px;
+}
+
+#ui .custom-cell[tabindex="0"],
+#ui .custom-cell[aria-invalid="true"] {
+  --bw: 4px;
+}
+
+#ui .custom-box > .custom-cell {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 2px 0 max(2px, calc(50% - var(--group) / 2 - var(--bw)));
+  text-align: left;
+}
+
+#ui .custom-unit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--group) / 2 + var(--gw) + var(--gap));
+  display: flex;
+  align-items: center;
+  color: var(--ui-text-subtle);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /* The empty custom field says "type here" (an underscore to type over), so it does not read as a fourth preset. */
 #ui .custom-cell::placeholder {
   font-size: 14px;
   letter-spacing: 0.02em;
+}
+
+/* Focused, the underscore gives way to the caret. */
+#ui .custom-cell:focus::placeholder {
+  color: transparent;
+  forced-color-adjust: none;
 }
 
 /* The length message under the chooser (wide layout; the compact layout has it in the status line). It stands on the room, whose
@@ -406,6 +456,18 @@
   background: transparent;
 }
 
+#ui[data-mode="compact"] dialog {
+  top: calc(var(--y) + env(safe-area-inset-top, 0px));
+  left: calc(var(--x) + env(safe-area-inset-left, 0px));
+  width: calc(var(--w) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  max-height: clamp(0px, calc(100% - 2 * var(--y) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), var(--h));
+}
+
+/* Moving below a notch must not move the bottom of the confirmation over the halo. */
+#ui[data-mode="compact"] #snuff-dialog {
+  max-height: max(0px, calc(var(--h) - env(safe-area-inset-top, 0px)));
+}
+
 #ui dialog[open] {
   animation: ui-fade 120ms ease-out;
 }
@@ -452,6 +514,15 @@
   padding-bottom: 10px;
 }
 
+#settings-dialog > * {
+  flex-shrink: 0;
+}
+
+/* Keep the chooser out of the gap above the compact modal. */
+#ui[data-mode="compact"]:has(#settings-dialog[open]) #length {
+  visibility: hidden;
+}
+
 #ui #settings-dialog h2 {
   margin: 0;
 }
@@ -480,21 +551,22 @@
   font-size: 14px;
 }
 
+/* Four equal columns, so a stop's selected border or check mark never moves its neighbours. */
 #settings-dialog .chooser {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
 #settings-dialog .chooser .cell,
-#settings-dialog .chooser .custom-cell {
+#settings-dialog .chooser .custom-box {
   position: static;
-  flex: 1;
   width: auto;
   height: 44px;
 }
 
-#settings-dialog .chooser .custom-cell {
-  min-width: 0;
+#settings-dialog .chooser .custom-box {
+  position: relative;
 }
 
 /* --- the focus ring: always drawn, 3 px thick with a 3 px offset --- */

@@ -83,6 +83,17 @@ export function spreadHistory(n: number, days: number): HistoryEntry[] {
 /** 200 sessions over 45 days, with both outcomes and long intents. */
 export const largeHistory: readonly HistoryEntry[] = spreadHistory(200, 45);
 
+/**
+ * Exactly `stones` snuffed sessions over the two days before `NOON` (every fourth unnamed, every fifth from the fourth long) and
+ * `stubs` sessions burned to the end, one a day (night-and-graveyard D9 captures: one, three, ten stones).
+ */
+export function stoneHistory(stones: number, stubs = 3): readonly HistoryEntry[] {
+  return sorted([
+    ...Array.from({ length: stones }, (_, i) => entryAt({ endedAt: NOON - (stones - i) * 3 * 60 * MIN, outcome: "snuffed", lengthMin: 25,
+      intent: i % 4 === 1 ? null : i % 5 === 3 ? LONG_INTENT : `Task ${i + 1}`, distractions: i % 3, timeAwayMs: (i % 3) * 20_000 })),
+    ...Array.from({ length: stubs }, (_, j) => entryAt({ endedAt: NOON - j * DAY + 30 * MIN, outcome: "burned-out", lengthMin: 25, intent: `Read chapter ${j + 1}` })),
+  ]);
+}
 /** A history of exactly `n` entries (the days follow `n`: about five a day). */
 export const historyWith = (n: number): readonly HistoryEntry[] => spreadHistory(n, Math.max(1, Math.ceil(n / 5)));
 

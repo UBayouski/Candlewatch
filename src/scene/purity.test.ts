@@ -152,14 +152,15 @@ describe("the scene model is pure (R2.1)", () => {
     }
   });
 
-  it("model.ts imports only timeLeftMs, waxFraction, isBreak and the State type from the engine", () => {
+  it("model.ts imports only timeLeftMs, waxFraction, isBreak, pauseLeftMs, PAUSE_LIMIT_MS and the State type from the engine", () => {
     if (!present.includes("model.ts")) return;
     const imports = engineImports(read("model.ts"));
     expect(imports.length).toBeGreaterThan(0);
     for (const imp of imports) {
       const names = (imp.text.match(/\{([^}]*)\}/)?.[1] ?? "").split(",").map((s) => s.trim().replace(/^type\s+/, ""));
       for (const n of names.filter(Boolean)) {
-        expect(["timeLeftMs", "waxFraction", "isBreak", "State"], `${n} in model.ts`).toContain(n);
+        // room-furniture D4: the spider's level reads the pause allowance through pauseLeftMs and PAUSE_LIMIT_MS only.
+        expect(["timeLeftMs", "waxFraction", "isBreak", "pauseLeftMs", "PAUSE_LIMIT_MS", "State"], `${n} in model.ts`).toContain(n);
       }
     }
   });

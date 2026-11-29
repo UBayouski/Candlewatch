@@ -45,3 +45,6 @@ services:
       - path: /index.html
         name: Cache-Control
         value: no-cache
+      - path: /og-image.png
+        name: Cache-Control
+        value: no-cache

@@ -25,8 +25,11 @@ test.describe("room-art E15: the lit base", () => {
           return patch(on, p.x, p.y);
         };
         const landscape = viewport.name === "desktop";
-        const ring = landscape ? point(235, 873) : point(244, 891);
-        const inside = landscape ? point(251, 873) : point(259, 891.6);
+        // night-and-graveyard R7: the dish's rim and recess sit higher (landscape rim cy 862, recess 862.4; compact 888.5 and 888.9).
+        // The compact rim and recess are 2 units high beside the candle, so they are read as single pixels, not 3 x 3 patches.
+        const pixel = (x: number, y: number) => { const p = roomToPx(viewport.width, viewport.height, x, y); return rgbAt(on, p.x, p.y); };
+        const ring = landscape ? point(235, 862) : pixel(244, 888.5);
+        const inside = landscape ? point(251, 862.4) : pixel(259, 888.9);
         const front = point(150, landscape ? 892 : 896);
         const lip = row(on, viewport, landscape ? 879.5 : 890.2);
         const under = row(on, viewport, landscape ? 882 : 891.9);
@@ -40,7 +43,7 @@ test.describe("room-art E15: the lit base", () => {
 
         // The unfiltered picture is the background under the shadow. Resolve
         // the shadow's opacity per row from the dark band colour and both pictures.
-        await page.addStyleTag({ content: ".zone-rest,.zone-dawn{filter:none!important}" });
+        await page.addStyleTag({ content: ".zone-rest{filter:none!important}" });
         const off = await page.screenshot({ animations: "disabled" });
         const band: Colour = [8, 11, 18];
         const alpha = (y: number) => {
@@ -61,7 +64,7 @@ test.describe("room-art E15: the lit base", () => {
   for (const viewport of [VIEWPORTS_ART[0], VIEWPORTS_ART[3]]) {
     test(`${viewport.name}: time and status contrast at rest and dawn`, async ({ browser }) => {
       test.setTimeout(90_000);
-      for (const [fixture, floor] of [[FIXTURES.idle, 15.8], [FIXTURES.burnedOut, 7.5]] as const) {
+      for (const [fixture, floor] of [[FIXTURES.idle, 15.8], [FIXTURES.burnedOut, 15.8]] as const) {
         const app = await openScene(browser, fixture, { viewport });
         try {
           const page = app.page;

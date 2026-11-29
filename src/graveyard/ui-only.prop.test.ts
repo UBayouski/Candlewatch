@@ -18,6 +18,19 @@ import { NO_MEMORY } from "./focus";
 import { viewStep } from "./view";
 import type { View, ViewFocus, ViewInput } from "./view";
 import { visibleHistory } from "./visible";
+import { initialPlayedKey, playedKeyStep } from "./falling-star";
+import { lampLit } from "./lamp";
+import { moonPhase, stateStarCount, stubsOnStarDay } from "./sky";
+import { windowMoonPosition } from "../scene/moon";
+import { placeControls } from "../ui/layout";
+import { initialUi } from "../ui/ui-state";
+import { viewOf } from "../ui/view";
+import { bookShelfShown, planGhosts } from "../ghosts/place";
+import { sceneModel } from "../scene/model";
+import { createScene } from "../scene/render";
+import type { SceneRoot } from "../scene/render";
+import { DEFAULT_SETTINGS, serializeSettings } from "../storage/settings";
+import type { Settings } from "../storage/settings";
 
 /** Freezes a value and everything inside it, so any write to it throws (the test files are strict-mode modules). */
 function deepFreeze<T>(value: T): T {
@@ -31,13 +44,27 @@ function deepFreeze<T>(value: T): T {
 /** What a stored session and history look like: the strings the storage adapter would write. */
 const stored = (state: State): { session: string | null; history: string } => ({ session: serializeSession(state), history: serializeHistory(state.history) });
 
+/** A scene root that records nothing: the renderer's writes go nowhere. */
+const quietRoot = (): SceneRoot => ({ innerHTML: "", style: { setProperty: () => undefined }, classList: { add: () => undefined }, setAttribute: () => undefined });
+
+/** One placement per viewport, so that the ghost plan (cached per placement object) is solved once per viewport, not once per run. */
+const LAYOUTS = new Map<string, ReturnType<typeof placeControls>>();
+const layoutAt = (w: number, h: number): ReturnType<typeof placeControls> => {
+  const key = `${w}x${h}`;
+  const known = LAYOUTS.get(key);
+  if (known !== undefined) return known;
+  const made = placeControls(w, h);
+  LAYOUTS.set(key, made);
+  return made;
+};
+
 /** Engine scripts of every kind of event, and scripts heavy in hides and shows, so that sessions have distractions and ghost spans. */
 const arbAnyScript = fc.oneof(arbScript, arbVisibilityScript);
 const arbGroup = fc.constantFrom<GroupId>("graveyard", "shelf");
 const arbOverlay = fc.constantFrom<GraveKeyContext["overlay"]>("none", "none", "none", "snuff", "settings");
 const arbFocus = fc.constantFrom<GraveKeyContext["focus"]>("body", "button", "text", "other");
 
-describe("Feature: ghosts-and-graveyard, Property 6: UI-only inputs never change the engine state", () => {
+describe("Feature: ghosts-and-graveyard, Property 6: UI-only inputs never change the engine state; Feature: room-furniture, Property 9: The new art leaves stored data unchanged; Feature: night-and-graveyard, Property 9: The new art leaves engine state, stored history and settings unchanged", () => {
   it("leaves the engine state, its stored session and its stored history exactly as they were, after any mix of UI-only inputs", () => {
     fc.assert(
       fc.property(
@@ -50,7 +77,11 @@ describe("Feature: ghosts-and-graveyard, Property 6: UI-only inputs never change
         fc.array(fc.tuple(arbGroup, fc.nat(30), fc.constantFrom("ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End" as const)), { maxLength: 12 }),
         fc.array(fc.tuple(arbGraveKey, arbOverlay, arbFocus, fc.boolean(), fc.option(arbGroup, { nil: null })), { maxLength: 12 }),
         fc.array(fc.boolean(), { maxLength: 6 }),
-        (t0, script, distracted, views, cards, layout, navs, keys, ghostToggles) => {
+        fc.array(fc.tuple(fc.integer({ min: 320, max: 3840 }), fc.integer({ min: 480, max: 2160 })), { minLength: 1, maxLength: 3 }),
+        (t0, script, distracted, views, cards, layout, navs, keys, ghostToggles, viewports) => {
+          // The settings stay as they were too (Property 9): frozen, and read back in their stored form after every state.
+          const settings: Settings = deepFreeze({ ...DEFAULT_SETTINGS, ghosts: ghostToggles[0] ?? true });
+          const settingsBefore = serializeSettings(settings);
           // The engine script alone, and the same script again whose states are deep-frozen and then hammered by the UI inputs.
           const alone = runScript(script, t0);
           const hammered = runScript(script, t0);
@@ -88,6 +119,31 @@ describe("Feature: ghosts-and-graveyard, Property 6: UI-only inputs never change
             // Ghosts on and off, and what is drawn from the state's spans and history: all reads.
             for (const on of ghostToggles) visibleGhosts(ghostSpansMs(state), on ? 12 : 0);
             visibleHistory(state.history, { S: 10, D: 3, K: 4, dayKeyOf: fixedOffsetDay(0) });
+            // night-and-graveyard Property 9 (Batch 2): the sky and the Played key read the frozen state and write nothing.
+            const day = fixedOffsetDay(0), skyNow = t0 + 60 * 60_000;
+            lampLit(state.history); stateStarCount(state.history, skyNow, day); moonPhase(state.history, skyNow, day);
+            playedKeyStep(state.history, skyNow, day, initialPlayedKey(state));
+            // night-and-graveyard Property 9 (Batch 3): the window moon, the Door lift and the room shelf read the frozen state and write nothing.
+            const wax = state.phase === "idle" ? 1 : (at % 11) / 10;
+            expect(Number.isFinite(windowMoonPosition(state.phase, wax).x)).toBe(true);
+            for (const [w, h] of viewports) expect(placeControls(w, h).doorLift).toBeGreaterThanOrEqual(0);
+            stubsOnStarDay(state.history, skyNow, day, state.phase === "burned-out" ? state.endedAt : null);
+            stubsOnStarDay(state.history, state.phase === "idle" ? skyNow : state.session.startedAt, fixedOffsetDay(-7.5));
+            // room-furniture Property 9: the pause-allowance figure's level and sentence, the book shelf's rule and the ghost plan read the frozen state
+            // and the viewport and write nothing.
+            for (const reduced of [false, true]) {
+              const level = sceneModel(state, skyNow, { reducedMotion: reduced }).spiderLevel;
+              expect(level).toBeGreaterThanOrEqual(0);
+              expect(level).toBeLessThanOrEqual(1);
+            }
+            for (const [w, h] of viewports) {
+              // Snapped to a 40 px grid (360 and up), so the plan is solved for a bounded set of viewports.
+              const layout = layoutAt(Math.max(360, Math.round(w / 40) * 40), Math.max(540, Math.round(h / 40) * 40));
+              viewOf(state, initialUi(settings), settings, skyNow, layout, { finePointer: true });
+              createScene(quietRoot()).apply(sceneModel(state, skyNow), { labelSuffix: "0 distractions", bookShelf: bookShelfShown(layout), todaysStubCount: 3 });
+              expect(planGhosts(layout).anchors.length).toBeGreaterThan(0);
+            }
+            expect(serializeSettings(settings)).toBe(settingsBefore);
 
             // Nothing moved: the same state, the same stored forms, the same ghost data.
             expect(state, `state ${at}`).toEqual(before);

@@ -2,7 +2,7 @@
 // P4 (the flicker) is in flicker.prop.test.ts. Every test runs PROP_PARAMS, which is 300 runs.
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { BREAK_MS, INITIAL_STATE, MS_PER_MINUTE, isBreak, step, timeLeftMs, waxFraction } from "../engine";
+import { BREAK_MS, INITIAL_STATE, MS_PER_MINUTE, step, timeLeftMs, waxFraction } from "../engine";
 import type { State } from "../engine";
 import { PROP_PARAMS, arbIntent, arbLength, arbScript, arbT0, arbWildScript, runScript } from "../engine/test-kit";
 import { CANDLE_H, GUTTER_MS, LIGHT_MIN, STUB_H } from "./constants";
@@ -246,7 +246,7 @@ describe("P3: the flame mode is a function of the phase and the time left", () =
 
 describe("P5: reduced motion keeps the information", () => {
   const strip = (m: SceneModel): Record<string, unknown> =>
-    Object.fromEntries(Object.entries(m).filter(([k]) => !(MOTION_FIELDS as readonly string[]).includes(k)));
+    Object.fromEntries(Object.entries(m).filter(([k]) => k !== "spiderLevel" && !(MOTION_FIELDS as readonly string[]).includes(k)));
 
   it("equals the normal model in every non-motion field, with the motion values zero or false", () => {
     fc.assert(
@@ -262,6 +262,8 @@ describe("P5: reduced motion keeps the information", () => {
                 const normal = sceneModel(after, at, { reducedMotion: false, seed });
                 const still = sceneModel(after, at, { reducedMotion: true, seed });
                 expect(strip(still)).toEqual(strip(normal));
+                // The spider's level only gets coarser steps under reduced motion (room-furniture R6.5).
+                expect(Math.abs(still.spiderLevel - normal.spiderLevel)).toBeLessThanOrEqual(1 / 16 + 1 / 340 + 1e-12);
                 expect([still.flickerLean, still.flickerHeight, still.flickerGlow]).toEqual([0, 0, 0]);
                 expect([still.animateDrips, still.animateSmoke, still.animateEase]).toEqual([false, false, false]);
               }
@@ -301,7 +303,7 @@ describe("P6: totality and bounds", () => {
               expect(FLAME_MODES).toContain(m.flameMode);
               expect(PHASES).toContain(m.phase);
               expect(m.phase).toBe(after.phase);
-              for (const b of [m.cooling, m.animateDrips, m.animateSmoke, m.animateEase]) expect(typeof b).toBe("boolean");
+              for (const b of [m.animateDrips, m.animateSmoke, m.animateEase]) expect(typeof b).toBe("boolean");
             }
           }
         },
@@ -335,8 +337,8 @@ describe("P7: the model is a pure function of its input", () => {
   });
 });
 
-describe("P8: dawn, light, the stub and cooling", () => {
-  it("dawn is 1 exactly after a finish; light and the stub follow the end; cooling is the engine's break", () => {
+describe("P8: dawn, light and the stub", () => {
+  it("dawn is 1 exactly after a finish; light and the stub follow the end", () => {
     fc.assert(
       fc.property(arbT0, arbScript, fc.array(arbNow, { minLength: 1, maxLength: 4 }), (t0, script, nows) => {
         for (const { after, now } of runScript(script, t0)) {
@@ -347,7 +349,6 @@ describe("P8: dawn, light, the stub and cooling", () => {
             const ended = after.phase === "burned-out" || after.phase === "snuffed";
             expect(m.lightRadius === 0).toBe(ended);
             expect(m.stub === 1).toBe(ended);
-            expect(m.cooling).toBe(isBreak(after, at));
           }
         }
       }),
@@ -355,7 +356,7 @@ describe("P8: dawn, light, the stub and cooling", () => {
     );
   });
 
-  it("a burned-out state inside the break and after it differ only in cooling", () => {
+  it("a burned-out state inside the break and after it give the same model", () => {
     fc.assert(
       fc.property(
         arbT0,
@@ -370,13 +371,7 @@ describe("P8: dawn, light, the stub and cooling", () => {
             for (const seed of seeds) {
               const inside = sceneModel(after, after.endedAt + insideBy, { seed, reducedMotion });
               const later = sceneModel(after, after.breakEndsAt + afterBy, { seed, reducedMotion });
-              expect(inside.cooling).toBe(true);
-              expect(later.cooling).toBe(false);
-              const { cooling: a, ...restInside } = inside;
-              const { cooling: b, ...restLater } = later;
-              void a;
-              void b;
-              expect(restInside).toEqual(restLater);
+              expect(inside).toEqual(later);
             }
           }
         },

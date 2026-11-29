@@ -6,10 +6,14 @@ import { armFirstGesture } from "./audio/gesture";
 import { browserVisibilityTarget } from "./distraction/visibility";
 import { countWords } from "./ghosts/label";
 import { createGhostLayer } from "./ghosts/layer";
+import { bookShelfShown } from "./ghosts/place";
 import { GHOST_LIMIT } from "./ghosts/slots";
 import { visibleGhosts } from "./ghosts/visible";
 import "./ghosts/ghosts.css";
 import { localDayKey } from "./graveyard/day-key";
+import { initialPlayedKey, playedKeyStep } from "./graveyard/falling-star";
+import type { SessionKey } from "./graveyard/falling-star";
+import { stubsOnStarDay } from "./graveyard/sky";
 import { doorView, viewStep } from "./graveyard/view";
 import type { View, ViewInput } from "./graveyard/view";
 import { createGraveyard } from "./graveyard/view-dom";
@@ -102,6 +106,10 @@ if (app) {
 
   // The view is UI state, never stored: every page load starts in the room whatever phase is stored (R3.11).
   let view: View = "room";
+  // The falling star's Played key (night-and-graveyard R4.6, R4.7): UI state beside the view, never stored. `fall` is true for the
+  // one opening that plays it, until the view is left.
+  let playedKey: SessionKey | null = initialPlayedKey(state);
+  let fall = false;
 
   // Settings and the controls. The interface gets `dispatch`, never `step`.
   const ui = createInterface({
@@ -125,13 +133,20 @@ if (app) {
   if (watchSection) uiRoot.insertBefore(graveRoot, watchSection);
   else uiRoot.append(graveRoot);
 
-  const drawGraveyard = (): void => graveyard.apply({ view, door: doorView(state.phase), history: state.history, dayKeyOf: localDayKey });
+  const drawGraveyard = (): void =>
+    graveyard.apply({ view, door: doorView(state.phase), history: state.history, dayKeyOf: localDayKey, now: Date.now(), burnedOutAt: state.phase === "burned-out" ? state.endedAt : null, fall, reduced: reduced.matches });
 
   /** Runs a view input. A change of view is announced once through the live region, then the graveyard is drawn and focus moves, in the same frame (CR3). */
   const changeView = (input: ViewInput): void => {
     const result = viewStep(view, input);
     if (result.view === view) return;
     view = result.view;
+    if (view === "graveyard") {
+      // R4.6: the key is set when the view opens with an eligible session, whether or not the star gets to play to its end.
+      const step = playedKeyStep(state.history, Date.now(), localDayKey, playedKey, state.phase === "burned-out" ? state.endedAt : null);
+      playedKey = step.played;
+      fall = step.play;
+    } else fall = false;
     ui.announce(view === "graveyard" ? STRINGS.graveyard.announceOpen : STRINGS.graveyard.announceLeave);
     drawGraveyard();
     if (result.focus === "first-group") graveyard.focusFirst();
@@ -144,21 +159,37 @@ if (app) {
     onView: (request) => changeView(request === "open" ? { type: "open", phase: state.phase } : { type: "leave" }),
   });
 
+  let doorLift = "";
+
   const frame = (): void => {
     const now = Date.now();
     dispatch({ type: "tick" }, now);
-
-    // The scene's label says the engine's count, whatever the ghost setting and however many ghosts are drawn (R10.1, R10.4).
-    scene.apply(sceneModel(state, now, { reducedMotion: reduced.matches }), { labelSuffix: countWords(distractionCount(state)) });
 
     // A candle lit or paused shuts the Door and forces the room in this very frame (R3.5, R3.6, R3.12).
     changeView({ type: "phase", phase: state.phase });
     drawGraveyard();
     const layout = ui.update(state, now);
+    // The Door's lift (R9.2, R9.6): one custom property on the common ancestor, read by the drawn Door and the Door button alike.
+    const lift = String(Math.round(layout.doorLift * 1e6) / 1e6);
+    if (lift !== doorLift) {
+      doorLift = lift;
+      app.style.setProperty("--door-lift", lift);
+    }
+    // The scene is drawn after the layout is known: the book shelf gives way where 12 ghosts do not fit with it (room-furniture R3.8).
+    // `bookShelfShown` is a pure rule on the viewport, cached per layout, so the drawing and the ghost plan always agree.
+    // The scene's label says the engine's count, whatever the ghost setting and however many ghosts are drawn (R10.1, R10.4).
+    scene.apply(sceneModel(state, now, { reducedMotion: reduced.matches }), {
+      labelSuffix: countWords(distractionCount(state)),
+      // The room shelf's stubs, recomputed every frame so a new local day or a session that has just burned out shows at once (R10.5, R10.6).
+      // Same day rule and same function as the state stars: in burned-out, the day the session ended (R10.4, R4.2).
+      todaysStubCount: stubsOnStarDay(state.history, now, localDayKey, state.phase === "burned-out" ? state.endedAt : null),
+      bookShelf: bookShelfShown(layout),
+    });
     ghostLayer.apply({
       ghosts: visibleGhosts(ghostSpansMs(state), GHOST_LIMIT),
       on: settings.ghosts && view === "room",
       reduced: reduced.matches,
+      phase: state.phase,
       layout,
     });
     requestAnimationFrame(frame);

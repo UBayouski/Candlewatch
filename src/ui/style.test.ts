@@ -40,7 +40,7 @@ const ui = {
   error: token(css, "--ui-error"),
 };
 const room = { darkest: token(sceneCss, "--room-bg-darkest"), brightest: token(sceneCss, "--room-bg-brightest") };
-const zone = { darkest: token(sceneCss, "--zone-bg-darkest"), brightest: token(sceneCss, "--zone-bg-brightest") };
+const zone = { darkest: token(sceneCss, "--zone-bg-darkest") };
 
 describe("the stylesheet's structure", () => {
   it("starts with the reduced-motion rule (R13.1)", () => {
@@ -208,13 +208,12 @@ describe("the contrast table of design 12.1, computed from the token values", ()
 
   it("reads the same colours the design names", () => {
     expect(ui).toEqual({ text: "#efe6cf", subtle: "#cfc2a2", bg: "#1a130d", selected: "#3a2a1c", border: "#e6c27a", focus: "#efe6cf", error: "#ffb4a3" });
-    expect(zone).toEqual({ darkest: "#080b12", brightest: "#4b4358" });
+    expect(zone).toEqual({ darkest: "#080b12" });
     expect(room).toEqual({ darkest: "#05070d", brightest: "#566683" });
   });
 
-  it("time and status text (ivory) on the zone's darkest and brightest backgrounds: at least 4.5, published 15.83 and 7.53", () => {
+  it("time and status text (ivory) on the zone's band (its rest colour in every phase, R11A.1): at least 4.5, published 15.83", () => {
     expect(ratio(ui.text, zone.darkest)).toBeCloseTo(15.83, 1);
-    expect(ratio(ui.text, zone.brightest)).toBeCloseTo(7.53, 1);
     expect(luminance(ui.text)).toBeGreaterThanOrEqual(0.7945 - 1e-3);
   });
 
@@ -223,21 +222,19 @@ describe("the contrast table of design 12.1, computed from the token values", ()
     expect(ratio(ui.text, ui.selected)).toBeCloseTo(11.05, 1);
   });
 
-  it("subtle text: 10.40 on the fill, 7.78 on the selected fill, 11.15 and 5.30 on the zone bounds", () => {
+  it("subtle text: 10.40 on the fill, 7.78 on the selected fill, 11.15 on the zone band", () => {
     expect(ratio(ui.subtle, ui.bg)).toBeCloseTo(10.4, 1);
     expect(ratio(ui.subtle, ui.selected)).toBeCloseTo(7.78, 1);
     expect(ratio(ui.subtle, zone.darkest)).toBeCloseTo(11.15, 1);
-    expect(ratio(ui.subtle, zone.brightest)).toBeCloseTo(5.3, 1);
-    for (const background of [ui.bg, ui.selected, zone.darkest, zone.brightest]) expect(contrast(ui.subtle, background)).toBeGreaterThanOrEqual(4.5);
+    for (const background of [ui.bg, ui.selected, zone.darkest]) expect(contrast(ui.subtle, background)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("error text and border: 10.77 on the fill, 8.06 on the selected fill (the invalid custom cell), 11.54 and 5.49 on the zone bounds", () => {
+  it("error text and border: 10.77 on the fill, 8.06 on the selected fill (the invalid custom cell), 11.54 on the zone band", () => {
     expect(ratio(ui.error, ui.bg)).toBeCloseTo(10.77, 1);
     expect(ratio(ui.error, ui.selected)).toBeCloseTo(8.06, 1);
     expect(contrast(ui.error, ui.selected)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(ui.error, zone.darkest)).toBeCloseTo(11.54, 1);
-    expect(ratio(ui.error, zone.brightest)).toBeCloseTo(5.49, 1);
-    for (const background of [ui.bg, ui.selected, zone.darkest, zone.brightest]) expect(contrast(ui.error, background)).toBeGreaterThanOrEqual(4.5);
+    for (const background of [ui.bg, ui.selected, zone.darkest]) expect(contrast(ui.error, background)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("the length message (#length-error) stands on the room, so it carries the control fill: 10.77 on the fill where it was 3.39 on the brightest room", () => {
@@ -259,14 +256,13 @@ describe("the contrast table of design 12.1, computed from the token values", ()
     expect(contrast(ui.subtle, ui.bg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("the border alone: 10.82 on the fill, 8.09 on the selected fill, 11.59 and 5.51 on the zone bounds, 11.86 on the darkest room and 3.41 on the brightest; at least 3 everywhere", () => {
+  it("the border alone: 10.82 on the fill, 8.09 on the selected fill, 11.59 on the zone band, 11.86 on the darkest room and 3.41 on the brightest; at least 3 everywhere", () => {
     expect(ratio(ui.border, ui.bg)).toBeCloseTo(10.82, 1);
     expect(ratio(ui.border, ui.selected)).toBeCloseTo(8.09, 1);
     expect(ratio(ui.border, zone.darkest)).toBeCloseTo(11.59, 1);
-    expect(ratio(ui.border, zone.brightest)).toBeCloseTo(5.51, 1);
     expect(ratio(ui.border, room.darkest)).toBeCloseTo(11.86, 1);
     expect(ratio(ui.border, room.brightest)).toBeCloseTo(3.41, 1);
-    for (const background of [ui.bg, ui.selected, zone.darkest, zone.brightest, room.darkest, room.brightest]) expect(contrast(ui.border, background)).toBeGreaterThanOrEqual(3);
+    for (const background of [ui.bg, ui.selected, zone.darkest, room.darkest, room.brightest]) expect(contrast(ui.border, background)).toBeGreaterThanOrEqual(3);
   });
 
   it("the control fill is no longer what carries a control against the brightest room (3.17); the border does", () => {
@@ -274,11 +270,10 @@ describe("the contrast table of design 12.1, computed from the token values", ()
     expect(contrast(ui.border, room.brightest)).toBeGreaterThanOrEqual(3);
   });
 
-  it("the focus ring: 7.53 on the zone's brightest, 4.66 on the room's brightest, 14.78 on the fill; at least 3", () => {
-    expect(ratio(ui.focus, zone.brightest)).toBeCloseTo(7.53, 1);
+  it("the focus ring: 4.66 on the room's brightest, 14.78 on the fill; at least 3", () => {
     expect(ratio(ui.focus, room.brightest)).toBeCloseTo(4.66, 1);
     expect(ratio(ui.focus, ui.bg)).toBeCloseTo(14.78, 1);
-    for (const background of [zone.darkest, zone.brightest, room.darkest, room.brightest, ui.bg]) expect(contrast(ui.focus, background)).toBeGreaterThanOrEqual(3);
+    for (const background of [zone.darkest, room.darkest, room.brightest, ui.bg]) expect(contrast(ui.focus, background)).toBeGreaterThanOrEqual(3);
   });
 
   it("the selected fill is not relied on: it differs from the plain fill by 1.34, and a check mark and a heavier border also show it", () => {

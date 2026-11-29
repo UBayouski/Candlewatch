@@ -44,6 +44,27 @@ export function createApply(els: Elements, doc: Document): Apply {
     if (force || doc.activeElement !== input) input.value = value;
   };
 
+  // The custom field's widths: its digits (--dw), its "__" placeholder (--pw) and the unit "min" (--uw), written on its box so
+  // ui.css can centre the text and the unit as one group with a fixed gap. The digits are proportional, so they are measured.
+  let ctx: CanvasRenderingContext2D | null | undefined;
+  const measure = (text: string, style: CSSStyleDeclaration): number => {
+    if (ctx === undefined) ctx = doc.createElement("canvas").getContext("2d");
+    if (ctx === null || text === "") return 0;
+    ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const spacing = parseFloat(style.letterSpacing);
+    return ctx.measureText(text).width + (Number.isFinite(spacing) ? spacing * [...text].length : 0);
+  };
+  /** Measures again only when the value or the font loading state changed (a late font changes the widths). */
+  const fit = (key: string, c: ChooserElements): void => {
+    const win = doc.defaultView;
+    if (win === null || !changed(`${key}.fit`, `${c.custom.value}|${doc.fonts.status}`)) return;
+    c.box.style.setProperty("--dw", px(measure(c.custom.value, win.getComputedStyle(c.custom))));
+    c.box.style.setProperty("--pw", px(measure(c.custom.placeholder, win.getComputedStyle(c.custom, "::placeholder"))));
+    c.box.style.setProperty("--uw", px(measure(c.unit.textContent ?? "", win.getComputedStyle(c.unit))));
+  };
+  // Typing moves the unit in the same frame as the digit appears, not one frame later.
+  for (const [key, c] of [["length", els.length], ["default", els.defaultLength]] as const) c.custom.addEventListener("input", () => fit(key, c));
+
   const chooser = (key: string, c: ChooserElements, selected: number, customText: string, invalid: boolean, describedBy = "status"): void => {
     c.presets.forEach((button, i) => {
       attr(`${key}.checked.${i}`, button, "aria-checked", String(selected === i));
@@ -53,6 +74,7 @@ export function createApply(els: Elements, doc: Document): Apply {
     field(c.custom, customText, false);
     attr(`${key}.custom.invalid`, c.custom, "aria-invalid", invalid ? "true" : null);
     attr(`${key}.custom.describedby`, c.custom, "aria-describedby", invalid ? describedBy : null);
+    fit(key, c);
   };
 
   const toggle = (key: string, s: SwitchElements, checked: boolean, label: string, state: string): void => {
@@ -71,7 +93,7 @@ export function createApply(els: Elements, doc: Document): Apply {
     if (p !== lastPlacement) {
       lastPlacement = p;
       place("p.length", els.length.group, p.setup.chooser);
-      [...els.length.presets, els.length.custom].forEach((el, i) => place(`p.cell.${i}`, el, p.setup.cells[i] ?? p.setup.chooser));
+      [...els.length.presets, els.length.box].forEach((el, i) => place(`p.cell.${i}`, el, p.setup.cells[i] ?? p.setup.chooser));
       place("p.intent", els.intentBox, p.setup.intent);
       if (p.setup.lengthError) place("p.lengthError", els.lengthError, p.setup.lengthError);
       place("p.light", els.light, p.setup.light);
@@ -98,6 +120,7 @@ export function createApply(els: Elements, doc: Document): Apply {
     text("time", els.time, view.timeText);
     attr("time.label", els.time, "aria-label", view.timeWords === "" ? null : view.timeWords);
     text("status", els.status, view.status.text);
+    text("spider", els.spider, view.spider);
     attr("status.kind", els.status, "data-kind", view.status.kind);
     attr("status.rest", els.status, "data-rest", String(!view.runningVisible));
     text("light", els.light, view.light.label);

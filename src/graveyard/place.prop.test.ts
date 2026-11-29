@@ -7,9 +7,9 @@ import * as fc from "fast-check";
 import { expect,it } from "vitest";
 import { PROP_PARAMS } from "../engine/test-kit";
 import type { HistoryEntry } from "../engine";
-import { COUNT_LINE_Y, EMPTY_LINE_Y, LABEL_Y, TEXT_LINE_H, shelfRowY, stoneRect, stubRect } from "./geometry";
+import { COMPACT, TEXT_LINE_H, compositionFor, stoneLayout, stubRect } from "./geometry";
 import type { Rect } from "./geometry";
-import { GROUND_RECT, groundMarks, shelfBoard, stoneMound, stoneShadow, stoneOutline } from "./place";
+import { GROUND_RECT, groundMarks, shelfBoard, stoneMound, stoneShadow, stoneShadowBehind, stoneOutline } from "./place";
 import { planView } from "./plan";
 import { arbCrowdedHistory, arbHistory, fixedOffsetDay } from "./test-kit";
 import { DEFAULT_LIMITS, visibleHistory } from "./visible";
@@ -30,40 +30,43 @@ function marksFor(texts: Rect[]): ReturnType<typeof groundMarks> {
 it("Feature: room-art, Property 11: The Place keeps off every text line",()=>{
  const fullStones: HistoryEntry[]=Array.from({length:11},(_,i)=>({startedAt:i*60000,endedAt:i*60000+30000,lengthMin:1,intent:null,outcome:"snuffed",distractions:0,timeAwayMs:0}));
  const fullShelf: HistoryEntry[]=Array.from({length:5},(_,i)=>({startedAt:i*60000,endedAt:(i+1)*60000,lengthMin:1,intent:null,outcome:"burned-out",distractions:0,timeAwayMs:0}));
- fc.assert(fc.property(fc.oneof(arbHistory,arbCrowdedHistory),history=>{
+ // night-and-graveyard D1: every composition of the five reference viewports, the stones scaled by k and the shelf block moved down.
+ const comps=[COMPACT,...[[1470,1390],[1280,800],[1920,1080],[3840,2160]].map(([w,h])=>compositionFor(w??0,h??0))];
+ fc.assert(fc.property(fc.oneof(arbHistory,arbCrowdedHistory),fc.constantFrom(...comps),(history,comp)=>{
   const violations:string[]=[];
-  const visible=visibleHistory(history,{...DEFAULT_LIMITS,dayKeyOf:fixedOffsetDay(0)}),plan=planView(visible);
-  const line=(y:number):Rect=>({x:14,y,w:572,h:TEXT_LINE_H});
-  const texts:Rect[]=[line(LABEL_Y.stones),line(LABEL_Y.shelf)];
-  if(plan.stonesCount!==null)texts.push(line(COUNT_LINE_Y.stones));
-  if(plan.daysCount!==null)texts.push(line(COUNT_LINE_Y.shelf));
-  if(plan.stones.length===0)texts.push(line(EMPTY_LINE_Y.stones));
-  if(plan.rows.length===0)texts.push(line(EMPTY_LINE_Y.shelf));
+  const visible=visibleHistory(history,{...DEFAULT_LIMITS,dayKeyOf:fixedOffsetDay(0)}),plan=planView(visible,comp);
+  const line=(y:number):Rect=>({x:14,y,w:572,h:TEXT_LINE_H}),L=plan.lines;
+  const texts:Rect[]=[line(L.stonesLabel),line(L.shelfLabel)];
+  if(plan.stonesCount!==null)texts.push(line(L.stonesCount));
+  // The shelf's Count_Line, or with no day the empty-state line, in the frame's slot (owner corrections 3 and 4, round 4).
+  if(plan.daysCount!==null||plan.rows.length===0)texts.push(plan.frame.count);
+  if(plan.stones.length===0)texts.push(line(L.stonesEmpty));
   for(const row of plan.rows){texts.push(row.labelRect);if(row.more)texts.push(row.more.rect);}
   // Q48: the sky, hills and ground are backing Surfaces; only Props and marks must keep off text.
   const props:{kind:string;rect:Rect}[]=[];
   plan.rows.forEach((row,ri)=>{
-   props.push({kind:`board row ${ri}`,rect:shelfBoard(shelfRowY(ri),row.stubs.length)});
+   props.push({kind:`board row ${ri}`,rect:shelfBoard(505+84*ri+plan.shift,4)});
    row.stubs.forEach((stub,si)=>{
-    const expected=stubRect(ri,si);
+    const base=stubRect(ri,si),expected={...base,y:base.y+plan.shift};
     if (!isDeepStrictEqual(stub.rect,expected)) violations.push(`stub ${ri}/${si} rectangle ${JSON.stringify(stub.rect)} != ${JSON.stringify(expected)}`);
     if (!contains(GROUND_RECT,stub.rect)) violations.push(`stub ${ri}/${si} ${JSON.stringify(stub.rect)} outside ground ${JSON.stringify(GROUND_RECT)}`);
    });
   });
+  const rects=stoneLayout(plan.stones.map(s=>s.id),comp,plan.stonesCount!==null).rects,k=plan.k,n=plan.stones.length;
   plan.stones.forEach((stone,i)=>{
-   const r=stone.rect, expected=stoneRect(i), face=stone.face.rect;
+   const r=stone.rect, expected=rects[i], face=stone.face.rect, back=n>=5&&i<Math.ceil(n/2), eps=1e-9;
    const foot={x:face.x,y:face.y+face.h,w:face.w,h:0};
-   expect(contains(r,face)).toBe(true);
-   expect(face.h).toBeGreaterThanOrEqual(i < 5 ? 54 : 60);
-   expect(face.h).toBeLessThanOrEqual(i < 5 ? 70 : 74);
-   expect(Math.abs(face.x + face.w / 2 - r.x - r.w / 2)).toBeLessThanOrEqual(8);
-   expect(Math.abs(face.y + face.h - (r.y + r.h - 5))).toBeLessThanOrEqual(5);
-   expect(Math.abs(stone.face.lean)).toBeLessThanOrEqual(4);
-   for (const [x,y] of stoneOutline(stone.face)) expect(contains(r,{x:face.x+x+2,y:face.y+y,w:0,h:0})).toBe(true);
+   expect(contains({x:r.x-1e-6,y:r.y-1e-6,w:r.w+2e-6,h:r.h+2e-6},face),`${JSON.stringify(r)} holds ${JSON.stringify(face)}`).toBe(true);
+   expect(face.h).toBeGreaterThanOrEqual((back ? 54 : 60)*k-eps);
+   expect(face.h).toBeLessThanOrEqual((back ? 70 : 74)*k+eps);
+   expect(Math.abs(face.x + face.w / 2 - r.x - r.w / 2)).toBeLessThanOrEqual(8*k+eps);
+   expect(Math.abs(face.y + face.h - (r.y + r.h - 5*k))).toBeLessThanOrEqual(5*k+eps);
+   expect(Math.abs(stone.face.lean)).toBeLessThanOrEqual(4*k+eps);
+   for (const [x,y] of stoneOutline(stone.face)) expect(contains({x:r.x-eps,y:r.y-eps,w:r.w+2*eps,h:r.h+2*eps},{x:face.x+x+2*k,y:face.y+y,w:0,h:0})).toBe(true);
    if (!isDeepStrictEqual(r,expected)) violations.push(`stone ${i} rectangle ${JSON.stringify(r)} != ${JSON.stringify(expected)}`);
    if (!contains(GROUND_RECT,foot)) violations.push(`stone ${i} foot ${JSON.stringify(foot)} outside ground ${JSON.stringify(GROUND_RECT)}`);
-   props.push({kind:`stone ${i} mound`,rect:bounds(stoneMound(face))},{kind:`stone ${i} shadow`,rect:bounds(stoneShadow(face))});
-   props.push({kind:`stone ${i} side`,rect:{...face,x:face.x+2}});
+   props.push({kind:`stone ${i} mound`,rect:bounds(stoneMound(face,k))},{kind:`stone ${i} shadow`,rect:bounds(stoneShadow(face,k))},{kind:`stone ${i} shadow behind`,rect:bounds(stoneShadowBehind(face,k))});
+   props.push({kind:`stone ${i} side`,rect:{...face,x:face.x+2*k}});
   });
   for(const prop of props)texts.forEach((text,ti)=>{
    if (intersects(prop.rect,text)) violations.push(`${prop.kind} ${JSON.stringify(prop.rect)} intersects text ${ti} ${JSON.stringify(text)}`);
@@ -75,7 +78,7 @@ it("Feature: room-art, Property 11: The Place keeps off every text line",()=>{
    });
   });
   expect(violations).toEqual([]);
- }),{...PROP_PARAMS,examples:[[fullStones],[fullShelf]]});
+ }),{...PROP_PARAMS,examples:[[fullStones,COMPACT],[fullShelf,COMPACT]]});
 });
 
 it("Feature: room-art, Property 6b: The Place sky follows the scene dawn",()=>{

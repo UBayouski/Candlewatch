@@ -1,4 +1,6 @@
-// The canonical room-art screenshot inventory (59 existing files plus three wide cases).
+// The canonical screenshot inventory: room-art's 59 files plus three wide cases, and the eight graveyard captures of
+// night-and-graveyard Batch 1 (D9), including the two candle-top captures, then the Batch 2 and Batch 3 captures (87, with the dawn ghosts of the Batch 3 costume review), then room-furniture's nine (96) and the
+// owner's short-phone ghosts capture (97), then the two Door focus captures of the owner correction of 2026-11-28: 99 in all.
 export const SCREENSHOT_FILES = [
   "candle-burned-out-desktop.png",
   "candle-burned-out-desktop-reduced.png",
@@ -23,6 +25,11 @@ export const SCREENSHOT_FILES = [
   "candle-snuffed-desktop.png",
   "candle-snuffed-desktop-reduced.png",
   "candle-snuffed-phone.png",
+  "candle-top-drips-desktop.png",
+  "candle-top-drips-phone.png",
+  // Owner correction, 2026-11-28 (room-furniture R9.3): keyboard focus on the Door in idle.
+  "controls-door-focus-desktop.png",
+  "controls-door-focus-phone.png",
   "controls-focus-light-desktop.png",
   "controls-focus-light-phone.png",
   "controls-focus-pause-desktop.png",
@@ -47,6 +54,7 @@ export const SCREENSHOT_FILES = [
   "ghosts-0-phone.png",
   "ghosts-1-desktop.png",
   "ghosts-1-phone.png",
+  "ghosts-dawn-desktop.png",
   "ghosts-g-desktop.png",
   "ghosts-g-phone.png",
   "ghosts-g-plus-9-desktop.png",
@@ -56,11 +64,47 @@ export const SCREENSHOT_FILES = [
   "graveyard-card-keyboard-phone.png",
   "graveyard-card-touch-desktop.png",
   "graveyard-card-touch-phone.png",
+  "graveyard-empty-desktop.png",
+  "graveyard-empty-phone.png",
   "graveyard-large-desktop.png",
   "graveyard-large-desktop-reduced.png",
   "graveyard-large-phone.png",
   "graveyard-large-wide.png",
+  "graveyard-one-desktop.png",
+  "graveyard-one-phone.png",
   "graveyard-small-desktop.png",
   "graveyard-small-phone.png",
+  "graveyard-ten-desktop.png",
+  "graveyard-ten-phone.png",
+  "graveyard-three-desktop.png",
+  "graveyard-three-phone.png",
+  // night-and-graveyard Batch 2 (D9): the lamp lit and dark, the Dawn glow, the falling star's halo.
+  "graveyard-lamp-lit-desktop.png",
+  "graveyard-lamp-dark-desktop.png",
+  "graveyard-dawn-lit-desktop.png",
+  "graveyard-dawn-lit-phone.png",
+  "graveyard-falling-star-halo-desktop-reduced.png",
+  // night-and-graveyard Batch 3 (D9): the room shelf with 0, 1 and 5 of Today's stubs, and the window moon at the start, at half and set.
+  "candle-shelf-0-desktop.png",
+  "candle-shelf-1-desktop.png",
+  "candle-shelf-5-desktop.png",
+  "candle-shelf-0-phone.png",
+  "candle-shelf-1-phone.png",
+  "candle-shelf-5-phone.png",
+  "candle-window-moon-start-desktop.png",
+  "candle-window-moon-half-desktop.png",
+  "candle-window-moon-set-desktop.png",
+  // room-furniture task 10.5 (D7): the spider at the web, halfway and lowered, and the stub shelf with 0, 4 and 5 of Today's stubs on the phone.
+  "candle-spider-web-desktop.png",
+  "candle-spider-web-phone.png",
+  "candle-spider-half-desktop.png",
+  "candle-spider-half-phone.png",
+  "candle-spider-low-desktop.png",
+  "candle-spider-low-phone.png",
+  "candle-shelves-0-phone.png",
+  "candle-shelves-4-phone.png",
+  "candle-shelves-5-phone.png",
+  // Owner addition: a short phone (360 x 600) with 12 ghosts due; the book shelf gives way and the overflow mark counts the 2 that do not fit.
+  "ghosts-12-short-phone.png",
 ] as const;
 

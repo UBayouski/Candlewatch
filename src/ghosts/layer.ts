@@ -1,5 +1,6 @@
 // The ghost layer (ghosts-and-graveyard design 4.1, R9, R10). Builds elements once and applies a plan; it never decides which
 // ghosts exist (visibleGhosts does) and never reads the clock. Positions use the transform attribute, never a style attribute.
+import type { State } from "../engine";
 import { STRINGS } from "../strings";
 import { fill } from "../ui/format";
 import { ghostShape, GHOST_EYES, GHOST_EYE_STYLE } from "./silhouette";
@@ -20,6 +21,8 @@ export interface GhostLayerInput {
   readonly on: boolean;
   /** Reduced motion: no fade, no drift (R10.6, R10.7). */
   readonly reduced: boolean;
+  /** The session phase. In `burned-out` the ghosts stay where they are, paler and drifting a third as far (night-and-graveyard R11A.5, R11A.8). */
+  readonly phase: State["phase"];
   readonly layout: Placement;
 }
 
@@ -34,6 +37,7 @@ export function createGhostLayer(root: HTMLElement): GhostLayer {
   svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("data-reduced", "false");
+  svg.setAttribute("data-dawn", "false");
 
   const defs = document.createElementNS(SVG_NS,"defs");
   const glow = document.createElementNS(SVG_NS,"radialGradient");
@@ -114,8 +118,10 @@ export function createGhostLayer(root: HTMLElement): GhostLayer {
   };
 
   return {
-    apply({ ghosts, on, reduced, layout }) {
+    apply({ ghosts, on, reduced, phase, layout }) {
       setAttr(svg, "data-reduced", reduced ? "true" : "false");
+      // At dawn the ghosts rest: the same plan, a paler look and a drift of a third of the distance (none under reduced motion), all in ghosts.css (R11A.5, R11A.8).
+      setAttr(svg, "data-dawn", phase === "burned-out" ? "true" : "false");
 
       if (!on) {
         clearAll();
@@ -129,7 +135,11 @@ export function createGhostLayer(root: HTMLElement): GhostLayer {
         plan = undefined;
       }
       if (ghosts.drawn.length > 0) plan ??= planGhosts(layout);
-      const drawn = plan?.anchors.length === GHOST_LIMIT ? ghosts.drawn : [];
+      // A plan may hold fewer than GHOST_LIMIT anchors on a small viewport (room-furniture R3.8): a ghost whose slot has no anchor is
+      // not drawn and the overflow mark counts it with the older ones. The scene's accessible count is the engine's and is unchanged.
+      const anchorCount = plan?.anchors.length ?? 0;
+      const drawn = ghosts.drawn.filter((g) => g.slot < anchorCount);
+      const hidden = ghosts.hidden + ghosts.drawn.length - drawn.length;
       const wanted = new Set(drawn.map((g) => g.index));
       const wantedSlots = new Set(drawn.map((g) => String(g.slot)));
       for (const [index, el] of [...live]) {
@@ -157,8 +167,8 @@ export function createGhostLayer(root: HTMLElement): GhostLayer {
         }
       }
 
-      if (ghosts.hidden > 0) {
-        const text = fill(STRINGS.ghosts.overflow, { n: ghosts.hidden });
+      if (hidden > 0) {
+        const text = fill(STRINGS.ghosts.overflow, { n: hidden });
         if (text !== markText) {
           mark.textContent = text;
           markText = text;

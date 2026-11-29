@@ -27,7 +27,9 @@ export const STRINGS = {
     preset: "{n} minutes",
     custom: "Custom length in minutes",
     /** The cue in the empty custom field: an underscore to type over, so it does not look like a fourth preset. */
-    placeholder: "__ min",
+    placeholder: "__",
+    /** The unit beside the custom field's text (hidden from assistive technology: the field's name already says minutes). */
+    unit: "min",
   },
   intent: {
     label: "What is this candle for? (optional)",
@@ -76,6 +78,11 @@ export const STRINGS = {
     burnedOut: "The watch is over. Morning.",
     snuffed: "The flame is out.",
     lengthRange: "Choose {min} to {max} minutes.",
+  },
+  /** The spider's hidden sentence after the status line (room-furniture R6.7). {time} is the same time text as the status line's. Not live. */
+  spider: {
+    waits: "The spider waits in its web.",
+    lowers: "The spider is lowering on its thread. Pause left {time}.",
   },
   /** What the live region says (design 9.2). {time} is a time in words. */
   announce: {
@@ -131,6 +138,8 @@ export const STRINGS = {
     },
     announceOpen: "The graveyard. Quiet.",
     announceLeave: "Back in the room.",
+    /** The graveyard moon's state for assistive technology (night-and-graveyard R12.6, C2): `{n}` is 0 to 7. */
+    moonText: "{n} of the last 7 days kept a watch to the end.",
   },
   /** The page title while a focus session is on or just ended (sound-and-title design 4.2, R6). `{name}` is `title` above. */
   pageTitle: {

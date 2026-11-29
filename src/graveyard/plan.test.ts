@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HistoryEntry } from "../engine";
 import { dayKeyFromParts } from "./days";
-import { dateLabelRect, moreRect, stoneRect, stubRect } from "./geometry";
+import { COMPACT, dateLabelRect, moreRect, stoneLayout, stubRect } from "./geometry";
 import { planView } from "./plan";
 import { DEFAULT_LIMITS, visibleHistory } from "./visible";
 
@@ -23,7 +23,10 @@ describe("planView", () => {
     const history = [entry(10, "snuffed", "a"), entry(20, "snuffed", "b"), entry(30, "burned-out"), entry(40, "burned-out"), entry(150, "burned-out")];
     const plan = planView(visibleHistory(history, { ...DEFAULT_LIMITS, dayKeyOf }));
     expect(plan.stones.map((s) => s.intent)).toEqual(["b", "a"]);
-    expect(plan.stones.map((s) => s.rect)).toEqual([stoneRect(0), stoneRect(1)]);
+    // Two stones: k 1.7, one row centred on x 300 (night-and-graveyard D1); the shelf block does not move.
+    expect(plan.stones.map((s) => s.rect)).toEqual(stoneLayout(plan.stones.map((s) => s.id), COMPACT, false).rects);
+    expect(plan.stones.map((s) => s.rect)).toEqual([{ x: 100, y: 257, w: 170, h: 125.8 }, { x: 330, y: 257, w: 170, h: 125.8 }]);
+    expect(plan.shift).toBe(0);
     expect(plan.rows.map((r) => r.dayKey)).toEqual(["2026-11-02", "2026-11-01"]);
     expect(plan.rows.map((r) => r.labelRect)).toEqual([dateLabelRect(0), dateLabelRect(1)]);
     expect(plan.rows[1]?.stubs.map((s) => s.rect)).toEqual([stubRect(1, 0), stubRect(1, 1)]);
@@ -63,7 +66,10 @@ describe("planView", () => {
     expect(plan.stones).toHaveLength(10);
     expect(plan.stonesCount).toBe("1 older stone out of sight");
     expect(plan.rows[0]?.stubs).toHaveLength(4);
-    expect(plan.rows[0]?.more).toEqual({ text: "+2 more", rect: moreRect(0) });
+    // Ten stones and their Count_Line: the shelf block moves down 20 units, so the Shelf label keeps 16 below that line (night-and-graveyard
+    // D1, owner correction 3, round 4).
+    expect(plan.shift).toBe(20);
+    expect(plan.rows[0]?.more).toEqual({ text: "+2 more", rect: { ...moreRect(0), y: moreRect(0).y + 20 } });
   });
 
   it("plans nothing for an empty history", () => {

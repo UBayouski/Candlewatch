@@ -39,73 +39,184 @@ import type { CardInput, CardState } from "./card";
 import type { DayKeyFn } from "./days";
 import { navigate, NO_MEMORY, remember, tabStops } from "./focus";
 import type { FocusMemory, GroupId } from "./focus";
-import { CARD_RIM_PX, COUNT_LINE_Y, DOOR_RECT, EMPTY_LINE_Y, LABEL_Y, shelfRowY, TEXT_LINE_H, placeCard } from "./geometry";
-import type { Rect } from "./geometry";
+import { COMPACT, DOOR_RECT, LABEL_Y, STAND, TEXT_LINE_H, compositionFor, moundLowest, placeCard, stoneCrack } from "./geometry";
+import type { Composition, Rect, StoneFace } from "./geometry";
 import { graveKeyAction } from "./keys";
 import type { GraveKeyContext } from "./keys";
 import { planView } from "./plan";
-import type { PlacedItem, ViewPlan } from "./plan";
+import type { PlacedItem, PlacedStone, ViewPlan } from "./plan";
 import { guardCancel, guardClick, guardDown, guardFocus, guardReset, NO_GESTURE } from "./tap-guard";
 import type { TapGuard } from "./tap-guard";
 import { DEFAULT_LIMITS, visibleHistory } from "./visible";
 import { dawnFor } from "./view";
-import { DOORWAY, HAZE, HORIZON_Y, groundMarks, scatter, shelfBoard, stoneMound, stoneOutline, stoneShadow } from "./place";
+import { BACKGROUND_STARS, BEAM, DOORWAY, FALL_START, GLOW_TOP, GRASS, HAZE, LAMP_GLOW_R, grassBaseY, grassPath, lanternPaths, HILLS, HORIZON_Y, MOON, MOUND_OPAQUE, STATE_STAR_POSITIONS, SUN, TOWER, buriedOutline, groundMarks, hillPath, moundBelow, moundCap, shelfBoard, stoneBury, stoneMound, stoneShadow, stoneShadowBehind, visibleOutline } from "./place";
+import { lampLit } from "./lamp";
+import { moonPhase, moonShadow, stateStarCount } from "./sky";
+import { fill } from "../ui/format";
 import type { DoorView, View } from "./view";
 
 const n=(v:number)=>String(Math.round(v*100)/100);
-const HORIZON=HORIZON_Y,STAR_SEED=4417;
-const hills = (base:number,amp:number,seed:number):string=>{
- let d=`M-2200 ${HORIZON+6}`;
- for(let x=-2200;x<=2800;x+=70)d+=` L${x} ${n(base-amp*(.5+.5*Math.sin(x*.0113+seed)*Math.cos(x*.0041+seed*2)+.25*Math.sin(x*.027+seed*3)))}`;
- return d+` L2800 ${HORIZON+6} Z`;
-};
+const HORIZON=HORIZON_Y;
+
+/** What the sky shows (night-and-graveyard R3 to R6): the lamp, the state stars, the moon's phase and the falling star. */
+export interface SkyInput {
+  readonly lit: boolean;
+  /** State stars drawn, 0 to 12. */
+  readonly stars: number;
+  /** The moon's phase, 0 to 7. */
+  readonly moon: number;
+  /** This opening plays the falling star: as a streak, or under reduced motion as the newest star's still halo. */
+  readonly fall: "none" | "streak" | "halo";
+}
+export const NO_SKY: SkyInput = { lit: true, stars: 0, moon: 0, fall: "none" };
+/** The beam's angle from straight down at the apex for a point, in degrees, positive to the right. */
+const angleAt=(x:number,y:number)=>Math.atan2(x-TOWER.apex[0],y-TOWER.apex[1])*180/Math.PI;
 /** Builds only numeric SVG geometry; user text is always handled by the existing textContent calls. */
-export function placeSvg(plan:ViewPlan,doc:Document):SVGSVGElement {
- const attrs=(el:Element,values:Readonly<Record<string,string|number>>)=>{for(const [key,value] of Object.entries(values))el.setAttribute(key,String(value));};
- const add=(parent:Element,tag:string,values:Readonly<Record<string,string|number>>={})=>{const el=doc.createElementNS(SVG_NS,tag);attrs(el,values);parent.append(el);return el;};
+/** One SVG element with its attributes, appended to the parent when there is one. */
+function svgEl<T extends SVGElement = SVGElement>(doc:Document,parent:Element|null,tag:string,values:Readonly<Record<string,string|number>>={}):T {
+ const el=doc.createElementNS(SVG_NS,tag) as T;for(const [key,value] of Object.entries(values))el.setAttribute(key,String(value));parent?.append(el);return el;
+}
+export function placeSvg(plan:ViewPlan,doc:Document,sky:SkyInput=NO_SKY):SVGSVGElement {
+ const add=(parent:Element,tag:string,values:Readonly<Record<string,string|number>>={})=>svgEl(doc,parent,tag,values);
  const path=(parent:Element,cls:string,d:string)=>add(parent,"path",{class:cls,d});
  const rect=(parent:Element,cls:string,x:number,y:number,width:number,height:number,extra:Readonly<Record<string,string|number>>={})=>add(parent,"rect",{...(cls?{class:cls}:{}),x,y,width,height,...extra});
- const svg=doc.createElementNS(SVG_NS,"svg");attrs(svg,{class:"place",viewBox:"0 0 600 1000",preserveAspectRatio:"xMidYMid meet","aria-hidden":"true",focusable:"false"});
+ const svg=svgEl<SVGSVGElement>(doc,null,"svg",{class:"place",viewBox:"0 0 600 1000",preserveAspectRatio:"xMidYMid meet","aria-hidden":"true",focusable:"false","data-lamp":sky.lit?"lit":"dark"});
  const defs=add(svg,"defs");rect(add(defs,"clipPath",{id:"cw-place-clip"}),"",-2200,-600,5000,1500);
  const grad=(tag:string,id:string,values:Readonly<Record<string,string|number>>,stops:Readonly<Record<string,string|number>>[])=>{const g=add(defs,tag,{id,...values});for(const stop of stops)add(g,"stop",stop);};
  grad("linearGradient","cw-place-sky",{gradientUnits:"userSpaceOnUse",x1:0,y1:-600,x2:0,y2:HORIZON+HAZE},[{class:"ps-0",offset:0},{class:"ps-1",offset:.7},{class:"ps-2",offset:1}]);
  grad("linearGradient","cw-place-ground",{gradientUnits:"userSpaceOnUse",x1:0,y1:HORIZON,x2:0,y2:900},[{class:"pg-h",offset:0,"stop-opacity":0},{class:"pg-0",offset:HAZE/(900-HORIZON)},{class:"pg-1",offset:1}]);
  grad("linearGradient","cw-haze-ramp",{gradientUnits:"userSpaceOnUse",x1:0,y1:HORIZON,x2:0,y2:HORIZON+HAZE},[{offset:0,"stop-color":"#000"},{offset:1,"stop-color":"#fff"}]);
+ grad("linearGradient","cw-mound-fade",{x1:0,y1:0,x2:0,y2:1},[{class:"mf-0",offset:0},{class:"mf-0",offset:MOUND_OPAQUE},{class:"mf-1",offset:1}]);
  grad("radialGradient","cw-doorway-hole",{},[{offset:0,"stop-color":"#000","stop-opacity":.95},{offset:.6,"stop-color":"#000","stop-opacity":.7},{offset:1,"stop-color":"#000","stop-opacity":0}]);
  const mask=add(defs,"mask",{id:"cw-place-mask",maskUnits:"userSpaceOnUse",x:-2200,y:HORIZON,width:5000,height:900-HORIZON});
  rect(mask,"",-2200,HORIZON,5000,HAZE,{fill:"url(#cw-haze-ramp)"});rect(mask,"",-2200,HORIZON+HAZE,5000,900-HORIZON-HAZE,{fill:"#fff"});
  add(mask,"circle",{class:"doorway",cx:DOORWAY.cx,cy:DOORWAY.cy,r:DOORWAY.r,fill:"url(#cw-doorway-hole)",transform:`translate(${DOORWAY.cx} ${DOORWAY.cy}) scale(${DOORWAY.sx} 1) translate(${-DOORWAY.cx} ${-DOORWAY.cy})`});
+ // Batch 2 defs: the Dawn glow band, the lamp's glow, the beam's fade and its clip to the sky and hills, the moon's phase mask.
+ grad("linearGradient","cw-glow",{gradientUnits:"userSpaceOnUse",x1:0,y1:GLOW_TOP,x2:0,y2:HORIZON},[{class:"pd-0",offset:0},{class:"pd-1",offset:.25},{class:"pd-2",offset:1}]);
+ grad("radialGradient","cw-lamp-glow",{},[{class:"pl-0",offset:0},{class:"pl-1",offset:1}]);
+ // Owner item D: the sun is one circle of radius SUN.glow filled by this gradient: a bright warm disc of radius SUN.r with a soft glow.
+ const disc=SUN.r/SUN.glow;grad("radialGradient","cw-sun",{},[{class:"psn-0",offset:0},{class:"psn-1",offset:n(disc-.02)},{class:"psn-2",offset:n(disc+.02)},{class:"psn-3",offset:1}]);
+ const [ax,ay]=TOWER.apex,spread=BEAM.length*Math.tan(BEAM.half*Math.PI/180);
+ grad("linearGradient","cw-beam",{gradientUnits:"userSpaceOnUse",x1:ax,y1:ay,x2:ax,y2:ay+BEAM.length},[{class:"pb-0",offset:0},{class:"pb-1",offset:1}]);
+ rect(add(defs,"clipPath",{id:"cw-beam-clip"}),"",-2200,-600,5000,HORIZON+600);
+ const moonMask=add(defs,"mask",{id:"cw-moon"});
+ add(moonMask,"circle",{cx:MOON.cx,cy:MOON.cy,r:MOON.r,fill:"#fff"});add(moonMask,"circle",{cx:n(MOON.cx-moonShadow(sky.moon)*MOON.r),cy:MOON.cy,r:MOON.r+.5,fill:"#000"});
  const content=add(svg,"g",{"clip-path":"url(#cw-place-clip)"});rect(content,"p-sky",-2200,-600,5000,HORIZON+HAZE+600,{fill:"url(#cw-place-sky)"});
- const stars=add(content,"g",{class:"p-stars"});
- scatter(STAR_SEED,{x0:-1100,x1:1700,y0:-420,y1:HORIZON-40},30,70,[]).forEach(([x,y],i)=>add(stars,"circle",{cx:n(x),cy:n(y),r:i%3===0?1.1:.8}));
- path(content,"p-hill-far",hills(HORIZON-30,46,2.2));path(content,"p-hill-mid",hills(HORIZON-16,34,1.3));
- const tower=add(content,"g",{class:"p-tower"});path(tower,"",`M681 ${HORIZON} L688 ${HORIZON-122} H712 L719 ${HORIZON} Z`);
- rect(tower,"",683,HORIZON-130,34,8);rect(tower,"",691,HORIZON-154,18,24);path(tower,"",`M689 ${HORIZON-154} Q700 ${HORIZON-170} 711 ${HORIZON-154} Z`);rect(tower,"",699,HORIZON-176,2,8);
- path(content,"p-hill-near",hills(HORIZON-4,26,4.1));
+ // R5: the low sun, partly behind the far hills, shown by --dawn; drawn first so its glow passes behind the stars and the moon.
+ add(content,"circle",{class:"p-sun",cx:SUN.cx,cy:SUN.cy,r:SUN.glow,fill:"url(#cw-sun)"});
+ // The warm horizon band is sky: it sits behind every hill (pixel check, item 4: drawn over the far and middle hills it brightened
+ // 89% and 99% of them by up to 93 and 153 levels), so a hill in front of the sun and of the band stays a dark silhouette.
+ rect(content,"p-glow",-2200,GLOW_TOP,5000,HORIZON-GLOW_TOP,{fill:"url(#cw-glow)"});
+ // R4.1: the 30 background stars as one path of round dots, dim sky surface.
+ path(content,"p-stars",BACKGROUND_STARS.map(([x,y])=>`M${n(x)} ${n(y)}h0`).join(""));
+ // R4.2, R4.3: one state star per one of Today's stubs, a prefix of the frozen list; R4.8 the newest one's still halo.
+ const count=Math.max(0,Math.min(12,sky.stars)),newest=STATE_STAR_POSITIONS[count-1];
+ if(sky.fall==="halo"&&newest)add(content,"circle",{class:"p-halo",cx:newest[0],cy:newest[1],r:9});
+ STATE_STAR_POSITIONS.slice(0,count).forEach(([x,y],i)=>add(content,"circle",{class:sky.fall==="streak"&&i===count-1?"p-state-star p-arrive":"p-state-star",cx:x,cy:y,r:i%3===0?3:2.6}));
+ // R4.14 (owner correction, 2026-11-28): with the falling star, the newest state star is dim until it arrives, flashes once and settles (graveyard.css .p-arrive); no element is added.
+ // R4.5: the falling star, ending at the newest state star; view-dom removes it when it has played (R4.9).
+ if(sky.fall==="streak"&&newest){add(content,"path",{class:"p-fall",d:`M${FALL_START.join(" ")} L${newest.join(" ")}`,pathLength:1});add(content,"circle",{class:"p-fall-head",cx:newest[0],cy:newest[1],r:5});}
+ // R4.10: the moon, its lit part cut by the shadow disc of its phase.
+ add(content,"circle",{class:"p-moon",cx:MOON.cx,cy:MOON.cy,r:MOON.r,mask:"url(#cw-moon)"});
+ path(content,"p-hill-far",hillPath(HILLS.far));
+ path(content,"p-hill-mid",hillPath(HILLS.mid));
+ // R3: the lighthouse at x 540, its lamp room glass, the lamp's glow and the beam, clipped to the sky and hills.
+ // Owner correction after deployment, 2026-11-26: a lantern (glass, glazing bars, cap, gallery rail) and two windows and two bands on the
+ // tower; the lit lamp's soft glow is drawn behind the tower, clipped to the sky.
+ add(content,"circle",{class:"p-lamp-glow",cx:ax,cy:ay,r:LAMP_GLOW_R,fill:"url(#cw-lamp-glow)","clip-path":"url(#cw-beam-clip)"});
+ const tower=add(content,"g",{class:"p-tower"}),g=TOWER.glass,tx=TOWER.cx,lantern=lanternPaths();path(tower,"",`M${TOWER.x0} ${HORIZON} L${tx-12} ${HORIZON-122} H${tx+12} L${TOWER.x1} ${HORIZON} Z`);
+ path(tower,"p-win",lantern.windows);
+ rect(tower,"",tx-17,HORIZON-130,34,8);rect(tower,"p-lamp",g.x,g.y,g.w,g.h);path(tower,"p-bars",lantern.bars);path(tower,"p-rail",lantern.rail);path(tower,"p-cap",lantern.cap);rect(tower,"",tx-1,TOWER.top,2,9);
+ add(add(content,"g",{class:"p-beam-clip","clip-path":"url(#cw-beam-clip)"}),"polygon",{class:"p-beam",points:`${ax},${ay} ${n(ax-spread)},${ay+BEAM.length} ${n(ax+spread)},${ay+BEAM.length}`,fill:"url(#cw-beam)"});
+ path(content,"p-hill-near",hillPath(HILLS.near));
+ // R6: the grass clumps on the near hill's crest under the beam; each stirs as the beam passes (its delay from its angle).
+ for(const clump of GRASS){
+  // Under the still beam (R6.4): within its half-angle of the still angle, which points down and to the left (negative to the right).
+  const x=clump.x,a=angleAt(x,grassBaseY(x)),under=Math.abs(a+BEAM.still)<=BEAM.half;
+  add(content,"path",{class:"p-grass",d:grassPath(clump),"data-delay":n(BEAM.period*(Math.max(-BEAM.sweep,Math.min(BEAM.sweep,a))+BEAM.sweep)/(2*BEAM.sweep)-.3+(clump.lag??0)),...(clump.sway?{"data-sway":n(clump.sway)}:{}),...(under?{"data-under":x<tx?"l":"r"}:{})});
+ }
  const setting=add(content,"g",{class:"p-setting"});rect(setting,"p-ground",-2200,HORIZON,5000,900-HORIZON,{fill:"url(#cw-place-ground)"});
- const line=(y:number):Rect=>({x:14,y,w:572,h:TEXT_LINE_H}),avoid:Rect[]=[line(LABEL_Y.stones),line(LABEL_Y.shelf)];
- if(plan.stonesCount!==null)avoid.push(line(COUNT_LINE_Y.stones));if(plan.daysCount!==null)avoid.push(line(COUNT_LINE_Y.shelf));
- if(!plan.stones.length)avoid.push(line(EMPTY_LINE_Y.stones));if(!plan.rows.length)avoid.push(line(EMPTY_LINE_Y.shelf));
+ const L=plan.lines,line=(y:number):Rect=>({x:14,y,w:572,h:TEXT_LINE_H}),avoid:Rect[]=[line(L.stonesLabel),line(L.shelfLabel)];
+ if(plan.stonesCount!==null)avoid.push(line(L.stonesCount));if(plan.daysCount!==null||!plan.rows.length)avoid.push(plan.frame.count);
+ if(!plan.stones.length)avoid.push(line(L.stonesEmpty));
  for(const r of plan.rows){avoid.push(r.labelRect);if(r.more)avoid.push(r.more.rect);}
  const {pebbles,blades}=groundMarks(7741,avoid);
  const slope = "M-850 470 C-460 476 -362 397 -117 381 C72 369 86 320 252 312 C475 283 563 301 751 375 S1090 443 1510 464 L1510 901 H-850 Z";
  path(setting,"e-pebble",slope + pebbles.map(([x,y])=>`M${n(x)} ${n(y)}h0`).join(""));
  path(setting,"e-blade",blades.map(([x,y],i)=>`M${n(x)} ${n(y)}l${i%2?1.4:-1.4} -6M${n(x+3.5)} ${n(y+.6)}l${i%3?-.8:1.2} -5`).join(""));
+ const k=plan.k;
  for(const {face} of plan.stones){
-  const r = face.rect;
-  path(setting,"p-shadow",`M${stoneShadow(r).map(p=>p.map(n).join(" ")).join(" L")} Z`);
-  const mound=stoneMound(r);path(setting,"p-mound",`M${mound[0]?.map(n).join(" ")} Q${mound.slice(1,3).map(p=>p.map(n).join(" ")).join(" ")} Q${mound.slice(3).map(p=>p.map(n).join(" ")).join(" ")} Z`);
-  path(setting,"p-side",`M${stoneOutline(face).map(([x,y])=>`${n(r.x+x+2)} ${n(r.y+y)}`).join(" L")} Z`);
-  const f=r.y+r.h;path(setting,"p-tuft",`M${r.x-12} ${f+3} q1 -5 -3 -10 M${r.x-6} ${f+4} l2 -9 M${r.x+2} ${f+2} l-2 -5 M${r.x+r.w-3} ${f+4} l-1 -7 M${r.x+r.w+4} ${f+4} q-1 -5 2 -10 M${r.x+r.w+10} ${f+3} l3 -7`);
+  const r = face.rect,b=stoneBury(face);
+  // Owner correction B, round 5: the shaded side goes down to the buried foot, behind the mound; the mound's lower edge dips under the
+  // stone (a keel 2 units below the foot), so it is deeper than the buried body everywhere the cap in front of the stone reaches.
+  path(setting,"p-side",`M${buriedOutline(face,b).map(([x,y])=>`${n(r.x+x+2*k)} ${n(r.y+y)}`).join(" L")} Z`);
+  // Round 7: no straight lower edge. The mound curves back under the stone and its fill (#cw-mound-fade) stays opaque past the buried
+  // foot, then fades into the ground.
+  const mound=stoneMound(r,k),below=moundBelow(face,b);path(setting,"p-mound",`M${mound[0]?.map(n).join(" ")} Q${mound.slice(1,3).map(p=>p.map(n).join(" ")).join(" ")} Q${mound.slice(3).map(p=>p.map(n).join(" ")).join(" ")} Q${below.control.map(n).join(" ")} ${mound[0]?.map(n).join(" ")} Z`);
+  // The cast shadow lies on the mound (round 6): after it in paint order, soft and low in contrast.
+  // Owner correction, 2026-11-28 (R2.19): one path, the patch beside the stone on the right and the strip behind it and to its left; no line on the face.
+  path(setting,"p-shadow",[stoneShadow(r,k),stoneShadowBehind(r,k)].map(pts=>`M${pts.map(p=>p.map(n).join(" ")).join(" L")} Z`).join(""));
+  // The two tufts that stood at the foot inside the face's width now stand just outside it, in front of the mound as the others do.
+  const f=r.y+r.h,q=(v:number)=>n(v*k),at=(dx:number,dy:number)=>`${n(r.x+dx)} ${n(f+dy*k)}`;
+  path(setting,"p-tuft",`M${at(-12*k,3)} q${q(1)} ${q(-5)} ${q(-3)} ${q(-10)} M${at(-6*k,4)} l${q(2)} ${q(-9)} M${at(-3*k,2)} l${q(-2)} ${q(-5)} M${at(r.w+3*k,4)} l${q(1)} ${q(-7)} M${at(r.w+4*k,4)} q${q(-1)} ${q(-5)} ${q(2)} ${q(-10)} M${at(r.w+10*k,3)} l${q(3)} ${q(-7)}`);
  }
- plan.rows.forEach((row,i)=>{
-  const y=shelfRowY(i),board=shelfBoard(y,row.stubs.length),x=board.x,w=board.w,g=add(setting,"g",{class:"p-board"});
+ // The stand (R2.7, owner decision 4, corrections 3 to 5): one board per day shown (one, empty, with no day), a back of upright
+ // planks under a top rail behind those boards, two short legs that end STAND.legDrop below the lowest board, and a shadow there.
+ const {tiers,top,low,foot}=plan.frame,rowY=(i:number)=>505+84*i+plan.shift,legTop=rowY(0)+69,cx=STAND.x+STAND.w/2;
+ const stand=add(setting,"g",{class:"p-stand"});
+ add(stand,"ellipse",{class:"s-shadow",cx,cy:foot,rx:STAND.shadowRx,ry:STAND.shadowRy});
+ rect(stand,"s-back",STAND.x,top,STAND.w,low-top);
+ // One path: the rail (a filled strip) and the seams between six planks (open strokes).
+ path(stand,"s-planks",`M${STAND.x} ${top}h${STAND.w}v9h-${STAND.w}Z`+[1,2,3,4,5].map(i=>`M${n(STAND.x+STAND.w*i/6)} ${top+9}V${low-12}`).join(""));
+ for(const lx of [STAND.x+STAND.legInset,STAND.x+STAND.w-STAND.legInset-STAND.legW])rect(stand,"s-leg",lx,legTop,STAND.legW,foot-legTop);
+ Array.from({length:tiers},(_,i)=>i).forEach((i)=>{
+  const y=rowY(i),board=shelfBoard(y,4),x=board.x,w=board.w,g=add(setting,"g",{class:"p-board"});
   rect(g,"b-top",x,board.y,w,board.h,{rx:1.5});rect(g,"b-front",x,y+75,w,6,{rx:1});
   path(g,"b-grain",`M${x+8} ${y+72} H${n(x+w*.4)} M${n(x+w*.5)} ${y+74} H${x+w-8}`);
   rect(g,"b-iron",x+6,y+81,5,10);rect(g,"b-iron",x+w-11,y+81,5,10);
  });
  rect(content,"p-night",-2200,HORIZON,5000,900-HORIZON,{mask:"url(#cw-place-mask)"});return svg;
 }
+
+/**
+ * The mound in front of the stones (owner correction B, round 5): one layer above the stones and below their inscriptions, holding the
+ * part of each mound that covers its stone's buried foot, darkened by the Place's own night mask, so it matches the mound behind it.
+ * Numbers only.
+ */
+export function frontSvg(plan:ViewPlan,doc:Document):SVGSVGElement {
+ const svg=svgEl<SVGSVGElement>(doc,null,"svg",{class:"p-front",viewBox:"0 0 600 1000",preserveAspectRatio:"xMidYMid meet","aria-hidden":"true",focusable:"false"});
+ const d=plan.stones.map(({face})=>moundCap(face)).join("");
+ // The night over the caps is a second copy of them under the Place's mask (round 7). Both have crisp edges: two antialiased edges
+ // painted one over the other left a lighter hairline round each cap.
+ svgEl(doc,svg,"path",{class:"p-cap",d,"shape-rendering":"crispEdges"});
+ svgEl(doc,svg,"path",{class:"p-night",d,mask:"url(#cw-place-mask)","shape-rendering":"crispEdges"});
+ return svg;
+}
+
+/**
+ * The one focus and card ring of the view (owner correction 1, round 4): a bright line and a soft glow along the outline of the
+ * item that has the focus or the open card, clipped to the outside of that outline, so the line's inner edge is the outline itself.
+ * Room units over the whole section; the strokes do not scale. Numbers only.
+ */
+export function ringSvg(doc: Document): { svg: SVGSVGElement; paths: SVGPathElement[]; blur: SVGElement } {
+ const svg=svgEl<SVGSVGElement>(doc,null,"svg",{class:"item-ring",viewBox:"0 0 600 1000",preserveAspectRatio:"none","aria-hidden":"true",focusable:"false"});
+ const blur=svgEl(doc,svgEl(doc,svg,"filter",{id:"cw-ring-glow",x:"-50%",y:"-50%",width:"200%",height:"200%"}),"feGaussianBlur",{stdDeviation:2});
+ const hole=svgEl<SVGPathElement>(doc,svgEl(doc,svg,"clipPath",{id:"cw-ring-out"}),"path",{"clip-rule":"evenodd"});
+ const stroke=(cls:string,extra:Readonly<Record<string,string>>={})=>svgEl<SVGPathElement>(doc,svg,"path",{class:cls,"clip-path":"url(#cw-ring-out)","vector-effect":"non-scaling-stroke",...extra});
+ return {svg,paths:[hole,stroke("ring-glow",{filter:"url(#cw-ring-glow)"}),stroke("ring-line")],blur};
+}
+
+/** A stone's outline in room units. */
+const stonePath=(face:StoneFace,points=buriedOutline(face),close=true)=>`M${points.map(([x,y])=>`${n(face.rect.x+x)} ${n(face.rect.y+y)}`).join(" L")}${close?" Z":""}`;
+/**
+ * A stub's wax and wick in room units, as graveyard.css draws them in its 74-unit box: under 1000 px a 28 x 30 body with 4-unit top
+ * corners and a 3 x 10 wick; from 1000 px a 40 x 42 body with a domed top and rounded foot and a 3 x 13 wick.
+ */
+const stubPath=(r:Rect,wide:boolean)=>{
+ // Half width, height, wick above the wax, top corner radii, foot corner radii; each corner a quarter curve.
+ const [w,h,up,rx,ry,fx,fy]=wide?[20,42,9,18.5,5,18.4,3]:[14,30,6,4,4,0,0],X=r.x+37,B=r.y+70,t=B-h,a=(v:number)=>n(X+v);
+ return `M${a(-w)} ${n(B-fy)}V${n(t+ry)}Q${a(-w)} ${n(t)} ${a(rx-w)} ${n(t)}H${a(-1.5)}V${n(t-up)}H${a(1.5)}V${n(t)}H${a(w-rx)}Q${a(w)} ${n(t)} ${a(w)} ${n(t+ry)}V${n(B-fy)}Q${a(w)} ${n(B)} ${a(w-fx)} ${n(B)}H${a(fx-w)}Q${a(-w)} ${n(B)} ${a(-w)} ${n(B-fy)}Z`;
+};
 
 export interface GraveyardHooks {
   /** The engine phase now. */
@@ -123,6 +234,13 @@ export interface GraveyardInput {
   readonly dayKeyOf: DayKeyFn;
   /** The viewport in CSS px; read from the window when absent. */
   readonly viewport?: { readonly w: number; readonly h: number };
+  /** `now` from main.ts's clock, for Today's stubs and the moon (night-and-graveyard R4.13); without it the sky shows none. */
+  readonly now?: number;
+  /** The `endedAt` of the state while its phase is `burned-out`, else null: the state stars then count that day (R4.2). */
+  readonly burnedOutAt?: number | null;
+  /** This opening plays the falling star (main.ts's Played key, R4.6), and whether reduced motion is requested (R4.8). */
+  readonly fall?: boolean;
+  readonly reduced?: boolean;
 }
 
 export interface Graveyard {
@@ -145,6 +263,7 @@ const IDS = {
   stonesCount: "graveyard-stones-count",
   shelfCount: "graveyard-shelf-count",
   card: "graveyard-card",
+  moon: "graveyard-moon",
 } as const;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -155,6 +274,8 @@ interface ItemRef {
   readonly group: GroupId;
   readonly rect: Rect;
   readonly lines: readonly string[];
+  /** A stone's face, for its outline; absent for a stub. */
+  readonly face?: StoneFace;
 }
 
 function make<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs: Readonly<Record<string, string>> = {}, text?: string): HTMLElementTagNameMap[K] {
@@ -218,17 +339,18 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
 
   const back = make(doc, "button", { id: IDS.back, type: "button", class: "back", "aria-label": STRINGS.graveyard.back });
   place(back, DOOR_RECT);
-  const arrow = doc.createElementNS(SVG_NS, "svg");
-  arrow.setAttribute("viewBox", "0 0 24 24");
-  arrow.setAttribute("aria-hidden", "true");
-  arrow.setAttribute("focusable", "false");
-  arrow.setAttribute("class", "back-icon");
-  const arrowShape = doc.createElementNS(SVG_NS, "path");
-  arrowShape.setAttribute("d", "M15 4 L7 12 L15 20");
-  arrow.append(arrowShape);
-  back.append(arrow);
+  // The visible label (R2.12, Q6): the same string as the accessible name, so it adds nothing for a screen reader.
+  const backText = make(doc, "span", { class: "back-text", "aria-hidden": "true" }, STRINGS.graveyard.back);
+  const arrow = svgEl(doc, null, "svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false", class: "back-icon" });
+  svgEl(doc, arrow, "path", { d: "M15 4 L7 12 L15 20" });
+  back.append(arrow, backText);
 
-  wrapper.append(title, stonesGroup, shelfGroup, card);
+  // The one ring, first in the view: under the card, and clipped off the item it outlines (owner correction 1, round 4).
+  const ring = ringSvg(doc);
+  ring.svg.toggleAttribute("hidden", true);
+  // R12.6, C2: the moon's state as one hidden sentence, the graveyard group's description; hidden, so it is read and not shown.
+  const moonText = make(doc, "span", { id: IDS.moon, hidden: "" });
+  wrapper.append(ring.svg, title, stonesGroup, shelfGroup, card, moonText);
   section.append(shutDoor, doorButton, wrapper, back);
   root.append(section);
   wrapper.hidden = true;
@@ -244,6 +366,8 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
   let plan: ViewPlan | null = null;
   let builtHistory: readonly HistoryEntry[] | null = null;
   let builtDayKeyOf: DayKeyFn | null = null;
+  let builtComp: Composition = COMPACT;
+  let builtSky = "";
   let cardShownId: string | null = null;
   /** The id of the item that carries the marker of the open card (D22), or null. */
   let markedId: string | null = null;
@@ -251,6 +375,29 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
   let scale = 1;
   const items = new Map<string, ItemRef>();
   const written = new Map<string, string>();
+  /** The viewport is at least 1000 px wide: the stubs use their larger drawing (graveyard.css). */
+  let wide = false;
+  let ringDrawn = "";
+
+  /**
+   * The ring goes to the item with the visible focus, else to the item of the open card (the marker of D22), else nowhere. Writes
+   * only when the outline changed.
+   */
+  const updateRing = (): void => {
+    const active = refOf(doc.activeElement);
+    const ref = active !== null && active.el.matches(":focus-visible") ? active : markedId === null ? undefined : items.get(markedId);
+    // A stone's ring runs along its visible outline and ends at the mound line on both sides (owner correction B, round 5); the clip
+    // keeps it outside the whole buried body.
+    const shape = ref === undefined ? "" : ref.face !== undefined ? stonePath(ref.face) : stubPath(ref.rect, wide);
+    const d = ref?.face !== undefined ? stonePath(ref.face, visibleOutline(ref.face), false) : shape;
+    if (d === ringDrawn) return;
+    ringDrawn = d;
+    const [hole, ...strokes] = ring.paths;
+    hole?.setAttribute("d", `M-2200 -600H2800V1600H-2200Z${shape}`);
+    for (const p of strokes) p.setAttribute("d", d);
+    setAttr(ring.svg, "data-for", ref?.id ?? "");
+    ring.svg.toggleAttribute("hidden", d === "");
+  };
 
   const writeVar = (name: string, value: string): void => {
     if (written.get(name) === value) return;
@@ -273,6 +420,7 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
     if (markedId !== null) items.get(markedId)?.el.removeAttribute("data-card-open");
     if (next !== null) items.get(next)?.el.setAttribute("data-card-open", "");
     markedId = next;
+    updateRing();
   };
 
   const renderCard = (): void => {
@@ -295,10 +443,9 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
       // when one side allows.
       const box = card.getBoundingClientRect();
       const size = { w: box.width / scale, h: box.height / scale };
-      // The labels to keep clear of, grown by the card's rim, so the rim never cuts into a label's text (D16).
-      const rim = CARD_RIM_PX / scale;
-      const avoid: Rect[] = [LABEL_Y.stones, LABEL_Y.shelf].map((y) => ({ ...LINE, y: y - rim, h: LINE.h + 2 * rim }));
-      place(card, placeCard(ref.rect, size, avoid), true);
+      // Owner correction after deployment, 2026-11-26 (R2.16): directly below its item (below a stone's mound), else directly above;
+      // nothing is avoided, so it may cover labels, other stones, stubs and the stand.
+      place(card, placeCard(ref.rect, size, plan?.cardBounds, ref.face === undefined ? undefined : moundLowest(ref.face)));
     }
     setHidden(card, false);
   };
@@ -337,7 +484,8 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
     button.addEventListener("pointerleave", (e: PointerEvent) => {
       if (e.pointerType === "mouse") stepCard({ type: "unhover", id: placedItem.id });
     });
-    items.set(placedItem.id, { el: button, id: placedItem.id, group, rect: placedItem.rect, lines: placedItem.lines });
+    const face = "face" in placedItem ? (placedItem as PlacedStone).face : undefined;
+    items.set(placedItem.id, { el: button, id: placedItem.id, group, rect: placedItem.rect, lines: placedItem.lines, ...(face ? { face } : {}) });
     return { button, desc };
   };
 
@@ -353,27 +501,36 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
     cardState = NO_CARD;
     renderCard();
 
+    place(shelfLabel, { ...LINE, y: next.lines.shelfLabel });
+    place(back, next.back);
     const stoneNodes: HTMLElement[] = [stonesLabel];
     for (const stone of next.stones) {
       const { button, desc } = buildItem(stone, "graveyard", "stone");
-      const { rect, shoulder } = stone.face;
-      const outline = stoneOutline(stone.face).map(([x, y]) => `${n(x / rect.w * 100)}% ${n(y / rect.h * 100)}%`);
-      const textTop = Math.min(shoulder + 4, rect.h - 38);
+      place(button, stone.rect, true);
+      const { rect } = stone.face;
+      // The body goes on below the ground line to its buried foot (owner correction B, round 5): the box is that much taller.
+      const bury = stoneBury(stone.face);
+      const outline = buriedOutline(stone.face, bury).map(([x, y]) => `${n(x / rect.w * 100)}% ${n(y / (rect.h + bury) * 100)}%`);
       button.style.setProperty("--stone-shape", `polygon(${outline.join(",")})`);
       button.dataset.crown = String(stone.face.crown);
-      // Leave five units above the uneven foot for a wrapped desktop inscription.
-      button.toggleAttribute("data-wrap-intent", textTop + 18 + 2 * 14 <= rect.h - 5);
+      // The text block, centred in the writable area (R1.1, D2); two intent lines only where the face has room (R1.4, R1.5).
+      button.toggleAttribute("data-wrap-intent", stone.text.lines === 2);
+      // A word breaks inside only when it alone is wider than the line at the smallest size (owner correction 1).
+      button.toggleAttribute("data-break-word", stone.text.breakWord);
       for (const [key,value] of Object.entries({
-        x: rect.x - stone.rect.x, y: rect.y - stone.rect.y, w: rect.w, h: rect.h, text: textTop,
+        x: rect.x - stone.rect.x, y: rect.y - stone.rect.y, w: rect.w, h: rect.h,
+        tx: n(stone.text.x), tw: n(stone.text.w), dx: n(stone.text.dateX), dw: n(stone.text.dateW), ty: n(stone.text.y), k: next.k,
+        f: n(stone.text.f), is: n(stone.text.size), b: n(bury),
+        // The crack's box, clear of the text (round 6); a zero height draws no crack.
+        ...(() => { const c = stoneCrack(stone.face, stone.text); return { cx: n(c?.x ?? 0), cy: n(c?.y ?? 0), cw: n(c?.w ?? 0), ch: n(c?.h ?? 0) }; })(),
       })) button.style.setProperty(`--stone-${key}`, String(value));
-      button.append(make(doc, "span", { class: "stone-date" }, stone.date), make(doc, "span", { class: "stone-intent" }, stone.intent));
+      button.append(make(doc, "span", { class: "stone-date" }, stone.date), make(doc, "span", { class: "stone-intent" }, stone.text.shown));
       stoneNodes.push(button, desc);
     }
-    if (next.stones.length === 0) stoneNodes.push(line("empty", STRINGS.graveyard.noStones, { ...LINE, y: EMPTY_LINE_Y.stones }));
-    if (next.stonesCount !== null) stoneNodes.push(line("count", next.stonesCount, { ...LINE, y: COUNT_LINE_Y.stones }, IDS.stonesCount));
+    if (next.stones.length === 0) stoneNodes.push(line("empty", STRINGS.graveyard.noStones, { ...LINE, y: next.lines.stonesEmpty }));
+    if (next.stonesCount !== null) stoneNodes.push(line("count", next.stonesCount, { ...LINE, y: next.lines.stonesCount }, IDS.stonesCount));
     stonesGroup.replaceChildren(...stoneNodes);
-    if (next.stonesCount !== null) setAttr(stonesGroup, "aria-describedby", IDS.stonesCount);
-    else stonesGroup.removeAttribute("aria-describedby");
+    setAttr(stonesGroup, "aria-describedby", next.stonesCount !== null ? `${IDS.stonesCount} ${IDS.moon}` : IDS.moon);
 
     const shelfNodes: HTMLElement[] = [shelfLabel];
     for (const row of next.rows) {
@@ -388,13 +545,17 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
       if (row.more !== null) day.append(line("more", row.more.text, row.more.rect));
       shelfNodes.push(day);
     }
-    if (next.rows.length === 0) shelfNodes.push(line("empty", STRINGS.graveyard.noStubs, { ...LINE, y: EMPTY_LINE_Y.shelf }));
-    if (next.daysCount !== null) shelfNodes.push(line("count", next.daysCount, { ...LINE, y: COUNT_LINE_Y.shelf }, IDS.shelfCount));
+    // Under the stand, or right of it (owner correction 3, round 4): the line carries its own width.
+    const slot = (cls: string, text: string, id?: string): HTMLElement => { const p = line(cls, text, next.frame.count, id); place(p, next.frame.count, true); return p; };
+    if (next.rows.length === 0) shelfNodes.push(slot("empty", STRINGS.graveyard.noStubs));
+    if (next.daysCount !== null) shelfNodes.push(slot("count", next.daysCount, IDS.shelfCount));
     shelfGroup.replaceChildren(...shelfNodes);
     if (next.daysCount !== null) setAttr(shelfGroup, "aria-describedby", IDS.shelfCount);
     else shelfGroup.removeAttribute("aria-describedby");
 
     applyTabStops();
+    ringDrawn = "-";
+    updateRing();
   };
 
   // --- events (design 4.3) ---
@@ -406,11 +567,13 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
     const result = guardFocus(guard, ref.id);
     guard = result.guard;
     if (!result.drop) stepCard({ type: "focus", id: ref.id });
+    updateRing();
   });
 
   section.addEventListener("focusout", (e) => {
     const ref = refOf(e.target);
     if (ref !== null) stepCard({ type: "blur", id: ref.id });
+    updateRing();
   });
 
   section.addEventListener("click", (e) => {
@@ -484,7 +647,9 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
       if (stage.scale !== scale) {
         scale = stage.scale;
         cardShownId = null; // a new scale: the next shown card is measured and placed again
+        ring.blur.setAttribute("stdDeviation", n(2 / scale)); // the glow's softness in CSS px, at any scale
       }
+      wide = vp.w >= 1000;
       writeVar("--u", `${stage.scale}px`);
       writeVar("--ox", `${stage.ox}px`);
       writeVar("--oy", `${stage.oy}px`);
@@ -494,14 +659,45 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
       setHidden(shutDoor, !input.door.shut);
       setHidden(doorButton, !input.door.usable || view !== "room");
 
+      // The composition (D1): the stones spread over the visible field on landscape, so a resize that changes it lays them out again.
+      const comp = compositionFor(vp.w, vp.h);
+      const compChanged = comp.landscape !== builtComp.landscape || Math.abs(comp.x0 - builtComp.x0) > 0.01;
+      // The sky (Batch 2): computed from the history and `now` when the view is built, and rebuilt when the opening's falling star
+      // or the motion setting changes; the day key of `now` stands in for `now` so a new minute does not rebuild it.
+      const fallKind: SkyInput["fall"] = input.fall === true ? (input.reduced === true ? "halo" : "streak") : "none";
+      const skyKey = `${input.now === undefined ? "" : input.dayKeyOf(input.now)}|${fallKind}|${input.burnedOutAt === undefined || input.burnedOutAt === null ? "" : input.dayKeyOf(input.burnedOutAt)}`;
       if (view === "graveyard") {
-        if (previous !== "graveyard" || builtHistory !== input.history || builtDayKeyOf !== input.dayKeyOf) {
+        if (previous !== "graveyard" || builtHistory !== input.history || builtDayKeyOf !== input.dayKeyOf || compChanged || skyKey !== builtSky) {
           builtHistory = input.history;
           builtDayKeyOf = input.dayKeyOf;
-          const next=planView(visibleHistory(input.history,{...DEFAULT_LIMITS,dayKeyOf:input.dayKeyOf}));
+          builtComp = comp;
+          builtSky = skyKey;
+          const now = input.now;
+          const sky: SkyInput = {
+            lit: lampLit(input.history),
+            stars: now === undefined ? 0 : stateStarCount(input.history, now, input.dayKeyOf, input.burnedOutAt ?? null),
+            moon: now === undefined ? 0 : moonPhase(input.history, now, input.dayKeyOf),
+            fall: fallKind,
+          };
+          moonText.textContent = fill(STRINGS.graveyard.moonText, { n: String(sky.moon) });
+          const next=planView(visibleHistory(input.history,{...DEFAULT_LIMITS,dayKeyOf:input.dayKeyOf}),comp);
+          // A rebuild while the view is open (a resize across compositions) keeps the focus on the same item.
+          const focusedId = previous === "graveyard" ? refOf(doc.activeElement)?.id ?? null : null;
           rebuild(next);
+          if (focusedId !== null) items.get(focusedId)?.el.focus();
           section.querySelector(":scope > svg.place")?.remove();
-          section.prepend(placeSvg(next,doc));
+          const placeEl = placeSvg(next, doc, sky);
+          // R6.2: each grass clump's stir delay, from its angle in the sweep (custom properties only, no style attribute).
+          for (const el of placeEl.querySelectorAll<SVGElement>("[data-delay]")) {
+            el.style.setProperty("--d", `${el.dataset["delay"] ?? "0"}s`);
+            if (el.dataset["sway"]) el.style.setProperty("--a", `${el.dataset["sway"]}deg`);
+          }
+          // R4.9: the falling star's two elements exist only while it plays.
+          placeEl.querySelector(".p-fall-head")?.addEventListener("animationend", () => placeEl.querySelectorAll(".p-fall, .p-fall-head").forEach((el) => el.remove()));
+          section.prepend(placeEl);
+          // The mound in front of the stones: after them in paint order, before the shelf and the card (owner correction B).
+          wrapper.querySelector(":scope > svg.p-front")?.remove();
+          stonesGroup.after(frontSvg(next, doc));
         }
       } else if (previous === "graveyard") {
         section.querySelector(":scope > svg.place")?.remove();
@@ -511,6 +707,8 @@ export function createGraveyard(root: HTMLElement, hooks: GraveyardHooks): Grave
       }
       setHidden(wrapper, view !== "graveyard");
       setHidden(back, view !== "graveyard");
+      // Every frame: a key press can make the focus visible without a focus event; this writes only on a change.
+      if (view === "graveyard") updateRing();
     },
 
     focusFirst() {

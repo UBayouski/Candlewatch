@@ -166,8 +166,10 @@ function violations(vw: number, vh: number, resume = false): string[] {
   // No text sits within 8 px of the bottom edge of the viewport (a phone's home bar), and the status line ends inside the zone.
   for (const [name, r] of [["time", p.time], ["statusRunning", p.statusRunning], ["statusResting", p.statusResting]] as const) bad(`${name} ends 8 px above the bottom edge`, bottom(r) <= vh - 8 + EPS);
 
-  // The settings panel covers the chooser underneath wholly (no sliver above or beside it) in the compact layout.
-  if (p.mode === "compact") bad("the settings panel covers the chooser", inside(p.setup.chooser, p.settingsPanel));
+  if (p.mode === "compact") {
+    const { x, y, w } = p.snuffDialog;
+    bad("the compact dialogs share a top and side margin", p.settingsPanel.x === x && p.settingsPanel.y === y && p.settingsPanel.w === w);
+  }
 
   // The zone: the buttons, the time text and the status line are wholly inside it, left to right Pause, Let it go dark, Settings.
   const z = p.zoneControls;
@@ -187,8 +189,8 @@ function violations(vw: number, vh: number, resume = false): string[] {
   }
   bad("the status line is wider than 136 px while running", p.statusRunning.w >= 136 - EPS);
 
-  // The left edge band below y = 300 room units, down to the floor line, is free (the door's slot).
-  const bandRight = p.stage.ox + 110 * p.stage.scale;
+  // The left edge band below y = 300 room units, down to the floor line, is free (the door's slot, 120 wide from x 20: room-furniture R1.1).
+  const bandRight = p.stage.ox + 140 * p.stage.scale;
   const bandTop = p.stage.oy + 300 * p.stage.scale;
   for (const { name, rect } of controls) {
     if (bottom(rect) <= bandTop + EPS || rect.y >= p.floorY - EPS) continue; // not in the band's rows
@@ -200,6 +202,8 @@ function violations(vw: number, vh: number, resume = false): string[] {
 
   // Compact sizes: the intent field is wide enough to type in.
   if (p.mode === "compact") bad("the compact intent field is at least 120 px wide", p.setup.intent.w >= 120 - EPS);
+  // The wider window (room-furniture R2.2, R2.3) leaves at least 8 px between the window pane and Light in every compact viewport.
+  if (p.mode === "compact") bad("the compact window pane is at least 8 px from Light", gap(p.setup.light, p.keepClear.windowPane) >= G - EPS);
 
   // DOM order equals reading order for both sets.
   for (const running of [false, true]) {
@@ -236,6 +240,15 @@ describe("P10: layout geometry (R8.2 to R8.7, R10.6)", () => {
     );
   });
 
+  it("keeps the intent field at 120 px or more and Light 8 px from the window over 360 to 370 x 640 to 654 (room-furniture R2.3)", () => {
+    for (let w = 360; w <= 370; w++) for (let h = 640; h <= 654; h++) {
+      const p = placeControls(w, h);
+      expect(p.setup.intent.w, `${w} x ${h} intent`).toBeGreaterThanOrEqual(120 - EPS);
+      expect(gap(p.setup.light, p.keepClear.windowPane), `${w} x ${h} light`).toBeGreaterThanOrEqual(G - EPS);
+      expect(violations(w, h), `${w} x ${h}`).toEqual([]);
+    }
+  });
+
   it("keeps every rule across a regular sweep of the whole range", () => {
     for (let w = 360; w <= 2560; w += 13) for (let h = 640; h <= 1440; h += 17) expect(violations(w, h), `${w} x ${h}`).toEqual([]);
   });
@@ -266,4 +279,35 @@ it("Feature: room-art, Property 10: Zone buttons keep padding, gaps and all layo
   }else for(const r of [z.pause,z.resume,z.snuff,z.settings])if(r.w!==44)errors.push(`compact width ${r.w}`);
   expect(errors).toEqual([]);
  }),{...PROP_PARAMS,examples:NAMED.map(v=>[v])});
+});
+
+// room-furniture Property 7: the Door keeps at least 8 CSS px to every zone control, or `doorLift` restores exactly that.
+const distance = (a: Rect, b: Rect): number => Math.hypot(Math.max(0, a.x - right(b), b.x - right(a)), Math.max(0, a.y - bottom(b), b.y - bottom(a)));
+const REFERENCES: readonly Viewport[] = [[360, 640], [1470, 1390], [1280, 800], [1920, 1080], [3840, 2160]];
+
+it("Feature: room-furniture, Property 7: The Door keeps its clearance to every zone control", () => {
+  fc.assert(
+    fc.property(
+      fc.oneof(
+        fc.constantFrom(...REFERENCES),
+        fc.tuple(fc.integer({ min: 320, max: 3840 }), fc.integer({ min: 540, max: 2160 })),
+        // The former failing band of the ghost plan, and the smallest phones.
+        fc.tuple(fc.integer({ min: 360, max: 560 }), fc.integer({ min: 560, max: 880 })),
+        fc.tuple(fc.integer({ min: 320, max: 450 }), fc.integer({ min: 540, max: 700 })),
+      ),
+      ([w, h]) => {
+        const p = placeControls(w, h);
+        const { scale } = p.stage;
+        const lifted: Rect = { ...p.keepClear.door, y: p.keepClear.door.y - p.doorLift * scale };
+        const zone = [p.zoneControls.pause, p.zoneControls.resume, p.zoneControls.snuff, p.zoneControls.settings];
+        const nearest = Math.min(...zone.map((c) => distance(lifted, c)));
+        expect(nearest, `${w} x ${h} Door to the nearest zone control`).toBeGreaterThanOrEqual(8 - EPS);
+        expect(p.doorLift).toBeGreaterThanOrEqual(0);
+        // The lift is exactly what restores the clearance: with a lift the nearest control is at 8 px, without one the clearance already held.
+        if (p.doorLift > 0) expect(nearest).toBeCloseTo(8, 6);
+        if (REFERENCES.some(([rw, rh]) => rw === w && rh === h)) expect(p.doorLift, `${w} x ${h} lift`).toBe(0);
+      },
+    ),
+    PROP_PARAMS,
+  );
 });

@@ -29,13 +29,13 @@
   --g-amber: #e6c27a;
   --g-warm: #3a2a1c; /* the wall's low brown */
   --g-focus: #efe6cf;
-  --g-line: max(1px, calc(2 * var(--u, 0.6px)));
+  --g-line: max(1px, calc(2 * var(--u)));
 
   position: fixed;
   left: var(--ox, 0px);
   top: var(--oy, 0px);
-  width: calc(600 * var(--u, 0.6px));
-  height: calc(1000 * var(--u, 0.6px));
+  width: calc(600 * var(--u));
+  height: calc(1000 * var(--u));
   margin: 0;
   padding: 0;
   /* The backdrop's fading margin reaches past the stage (D18). A fixed element's overflow never makes the page scroll (R4.10). */
@@ -43,8 +43,8 @@
   pointer-events: none;
   color: var(--g-text);
   font-family: "Alegreya Sans", sans-serif;
-  font-size: calc(23.4 * var(--u, 0.6px)); /* 14 px at 360 x 640 (D21) */
-  line-height: calc(28 * var(--u, 0.6px));
+  font-size: calc(23.4 * var(--u)); /* 14 px at 360 x 640 (D21) */
+  line-height: calc(28 * var(--u));
 }
 
 /* Every placed element sits at (--x, --y) room units inside the section. The wrapper `.view` and the `.day` rows have no box. */
@@ -59,8 +59,8 @@
 #ui .graveyard .empty,
 #ui .graveyard .card {
   position: absolute;
-  left: calc(var(--x, 0) * var(--u, 0.6px));
-  top: calc(var(--y, 0) * var(--u, 0.6px));
+  left: calc(var(--x, 0) * var(--u));
+  top: calc(var(--y, 0) * var(--u));
   box-sizing: border-box;
   margin: 0;
 }
@@ -69,13 +69,13 @@
    contrast (D8), and a 60-unit margin above and to the sides that fades into the room, like the zone's own top edge (D18). It ends
    at the floor line, where the zone begins. --- */
 #ui .graveyard .panel {
-  width: calc(var(--w, 0) * var(--u, 0.6px));
-  height: calc(var(--h, 0) * var(--u, 0.6px));
+  width: calc(var(--w, 0) * var(--u));
+  height: calc(var(--h, 0) * var(--u));
   background: var(--g-panel);
   pointer-events: auto;
   mask-image:
-    linear-gradient(to right, transparent 0, #000 calc(60 * var(--u, 0.6px)), #000 calc(100% - 60 * var(--u, 0.6px)), transparent 100%),
-    linear-gradient(to bottom, transparent 0, #000 calc(60 * var(--u, 0.6px)), #000 100%);
+    linear-gradient(to right, transparent 0, #000 calc(60 * var(--u)), #000 calc(100% - 60 * var(--u)), transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 calc(60 * var(--u)), #000 100%);
   mask-composite: intersect;
 }
 
@@ -97,11 +97,11 @@
 #ui .graveyard .label,
 #ui .graveyard .count,
 #ui .graveyard .empty {
-  width: calc(560 * var(--u, 0.6px));
-  height: calc(28 * var(--u, 0.6px));
+  width: calc(var(--w, 560) * var(--u));
+  height: calc(28 * var(--u));
   color: var(--g-text-subtle);
-  font-size: calc(23.4 * var(--u, 0.6px)); /* 14 px at 360 x 640 (D21) */
-  line-height: calc(27 * var(--u, 0.6px)); /* eight lines and the padding fit CARD_MAX (240) */
+  font-size: calc(23.4 * var(--u)); /* 14 px at 360 x 640 (D21) */
+  line-height: calc(27 * var(--u)); /* eight lines and the padding fit CARD_MAX (240) */
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -141,9 +141,11 @@
   --stone-mineral: #3d3e3d;
   --stone-lichen: #a7a27555;
   --stone-wear-x: 15%;
-  --stone-crack: linear-gradient(128deg, transparent 38%, #181711 42% 51%, transparent 54%) 94% 23% / 17% 17% no-repeat;
-  width: calc(100 * var(--u, 0.6px));
-  height: calc(74 * var(--u, 0.6px));
+  /* The crack's box comes from geometry.ts stoneCrack, clear of the text by 2 units at every scale (round 6). */
+  --crack-box: calc(var(--stone-cx, 0) * var(--u)) calc(var(--stone-cy, 0) * var(--u)) / calc(var(--stone-cw, 0) * var(--u)) calc(var(--stone-ch, 0) * var(--u)) no-repeat;
+  --stone-crack: linear-gradient(128deg, transparent 38%, #181711 42% 51%, transparent 54%) var(--crack-box);
+  width: calc(var(--w, 100) * var(--u));
+  height: calc(var(--h, 74) * var(--u));
   text-align: center;
 }
 
@@ -151,7 +153,7 @@
   --stone-mineral: #48413b;
   --stone-lichen: #9a8b685c;
   --stone-wear-x: 85%;
-  --stone-crack: linear-gradient(48deg, transparent 39%, #1c1713 42% 49%, transparent 53%) 11% 18% / 12% 30% no-repeat;
+  --stone-crack: linear-gradient(48deg, transparent 39%, #1c1713 42% 49%, transparent 53%) var(--crack-box);
 }
 
 #ui .graveyard .stone[data-crown="2"] {
@@ -161,14 +163,15 @@
   --stone-crack: none;
 }
 
+/* The body goes on --stone-b units below the ground line to a buried foot; the mound in front (svg.p-front) hides it. */
 #ui .graveyard .stone::before,
 #ui .graveyard .stone::after {
   content: "";
   position: absolute;
-  left: calc(var(--stone-x) * var(--u, 0.6px));
-  top: calc(var(--stone-y) * var(--u, 0.6px));
-  width: calc(var(--stone-w) * var(--u, 0.6px));
-  height: calc(var(--stone-h) * var(--u, 0.6px));
+  left: calc(var(--stone-x) * var(--u));
+  top: calc(var(--stone-y) * var(--u));
+  width: calc(var(--stone-w) * var(--u));
+  height: calc((var(--stone-h) + var(--stone-b, 0)) * var(--u));
   clip-path: var(--stone-shape);
   pointer-events: none;
 }
@@ -180,58 +183,64 @@
 #ui .graveyard .stone::after {
   transform: translate(calc(-.45 * var(--g-line)), var(--g-line)) scaleX(.95);
   transform-origin: center top;
-  height: calc(var(--stone-h) * var(--u, 0.6px) - var(--g-line));
+  height: calc(var(--stone-h) * var(--u) - var(--g-line));
   background:
     var(--stone-crack),
     radial-gradient(ellipse at var(--stone-wear-x) 94%, var(--stone-lichen), transparent 38%),
     radial-gradient(ellipse at var(--stone-wear-x) 34%, #1718137a, transparent 34%),
     radial-gradient(ellipse at 34% 11%, #b7aa895c, transparent 35%),
     radial-gradient(ellipse at 28% 74%, #9790782e, transparent 32%),
-    linear-gradient(var(--stone-mineral) 55%, #282820);
+    linear-gradient(var(--stone-mineral), var(--stone-mineral));
+  /* The texture is laid out on the visible face (the content box); the buried body below it is padding in the gradient's own bottom
+     colour, so the join does not show (owner correction B, round 5). */
+  box-sizing: content-box;
+  padding-bottom: calc(var(--stone-b, 0) * var(--u));
+  background-origin: content-box;
+  background-repeat: no-repeat;
+  background-color: var(--stone-mineral);
 }
 
+/* The inscription (night-and-graveyard R1, D2, owner correction 1): centred in the face's writable area at the text factor f (1 to
+   k), chosen so the intent's longest word fits one line. The date is 20f on an 18f line, the intent 18f, or 15.75f on 14f lines
+   when wrapped onto the two lines the face has room for. A word breaks inside only when it alone is wider than the line
+   (data-break-word). */
 #ui .graveyard .stone-date,
 #ui .graveyard .stone-intent {
   position: absolute;
   z-index: 1;
-  left: calc((var(--stone-x) + 9) * var(--u, 0.6px));
-  top: calc((var(--stone-y) + var(--stone-text) + var(--stone-line, 0)) * var(--u, 0.6px));
-  width: calc((var(--stone-w) - 18) * var(--u, 0.6px));
-  font-size: calc(20 * var(--u, 0.6px));
-  line-height: calc(18 * var(--u, 0.6px));
+  left: calc((var(--stone-x) + var(--stone-tx)) * var(--u));
+  top: calc((var(--stone-y) + var(--stone-ty) + var(--stone-line, 0) * var(--stone-f, 1)) * var(--u));
+  width: calc(var(--stone-tw) * var(--u));
+  font-size: calc(20 * var(--stone-f, 1) * var(--u));
+  line-height: calc(18 * var(--stone-f, 1) * var(--u));
+  text-align: center;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-#ui .graveyard .stone-date { font-weight: 700; }
-#ui .graveyard .stone-intent { --stone-line: 18; }
-
-@media (min-width: 1000px) {
-  #ui .graveyard .stone-intent {
-    left: calc((var(--stone-x) + 7) * var(--u));
-    width: calc((var(--stone-w) - 14) * var(--u));
-    font-size: calc(18 * var(--u));
-  }
-
-  #ui .graveyard .stone[data-wrap-intent] .stone-intent {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    left: calc((var(--stone-x) + 6) * var(--u));
-    width: calc((var(--stone-w) - 12) * var(--u));
-    font-size: calc(15.75 * var(--u));
-    line-height: calc(14 * var(--u));
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
+#ui .graveyard .stone-date {
+  left: calc((var(--stone-x) + var(--stone-dx)) * var(--u));
+  width: calc(var(--stone-dw) * var(--u));
+  font-weight: 700;
 }
+#ui .graveyard .stone-intent { --stone-line: 22; font-size: calc(var(--stone-is, 18) * var(--u)); }
 
+#ui .graveyard .stone[data-wrap-intent] .stone-intent {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: calc(14 * var(--stone-f, 1) * var(--u));
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+#ui .graveyard .stone[data-wrap-intent][data-break-word] .stone-intent { overflow-wrap: anywhere; }
 /* Stub: a burned-down candle, a short wax body in the scene's wax colours with its wick, standing on the day's shelf (D15). The hit
    box is 74 by 74 units (44.4 px); the drawing stands at its foot. Told from a Stone by shape: slender, with a wick, no arch and no text. */
 #ui .graveyard .stub {
-  width: calc(74 * var(--u, 0.6px));
-  height: calc(74 * var(--u, 0.6px));
+  width: calc(74 * var(--u));
+  height: calc(74 * var(--u));
   background: transparent;
 }
 
@@ -239,32 +248,32 @@
 #ui .graveyard .stub::after {
   content: "";
   position: absolute;
-  left: calc(-5 * var(--u, 0.6px));
-  right: calc(-5 * var(--u, 0.6px));
+  left: calc(-5 * var(--u));
+  right: calc(-5 * var(--u));
   bottom: 0;
-  height: calc(4 * var(--u, 0.6px));
+  height: calc(4 * var(--u));
   background: var(--g-ground);
 }
 
 #ui .graveyard .stub-wax {
   position: absolute;
   left: 50%;
-  bottom: calc(4 * var(--u, 0.6px));
-  width: calc(28 * var(--u, 0.6px));
-  height: calc(30 * var(--u, 0.6px));
+  bottom: calc(4 * var(--u));
+  width: calc(28 * var(--u));
+  height: calc(30 * var(--u));
   background: linear-gradient(to right, var(--g-wax-shade), var(--g-wax) 45%, var(--g-wax-shade));
-  border-radius: calc(4 * var(--u, 0.6px)) calc(4 * var(--u, 0.6px)) calc(1 * var(--u, 0.6px)) calc(1 * var(--u, 0.6px));
+  border-radius: calc(4 * var(--u)) calc(4 * var(--u)) calc(1 * var(--u)) calc(1 * var(--u));
   transform: translateX(-50%);
 }
 
 #ui .graveyard .stub-wick {
   position: absolute;
   left: 50%;
-  bottom: calc(30 * var(--u, 0.6px));
-  width: max(1px, calc(3 * var(--u, 0.6px)));
-  height: calc(10 * var(--u, 0.6px));
+  bottom: calc(30 * var(--u));
+  width: max(1px, calc(3 * var(--u)));
+  height: calc(10 * var(--u));
   background: var(--g-wick);
-  border-radius: calc(1 * var(--u, 0.6px));
+  border-radius: calc(1 * var(--u));
   transform: translateX(-50%);
 }
 
@@ -289,23 +298,23 @@
 #ui .graveyard .more {
   display: flex;
   align-items: center;
-  height: calc(74 * var(--u, 0.6px));
-  font-size: calc(23.4 * var(--u, 0.6px)); /* 14 px at 360 x 640 (D21) */
-  line-height: calc(28 * var(--u, 0.6px));
+  height: calc(74 * var(--u));
+  font-size: calc(23.4 * var(--u)); /* 14 px at 360 x 640 (D21) */
+  line-height: calc(28 * var(--u));
   overflow: hidden;
   white-space: nowrap;
 }
 
 /* The date stands at the foot of its row, beside the shelf board its stubs stand on (D15). */
 #ui .graveyard .day-label {
-  width: calc(80 * var(--u, 0.6px));
+  width: calc(80 * var(--u));
   align-items: flex-end;
-  padding-bottom: calc(4 * var(--u, 0.6px));
+  padding-bottom: calc(4 * var(--u));
   font-weight: 700;
 }
 
 #ui .graveyard .more {
-  width: calc(100 * var(--u, 0.6px));
+  width: calc(100 * var(--u));
   color: var(--g-text-subtle);
 }
 
@@ -329,23 +338,21 @@
   z-index: 1;
   display: grid;
   grid-template-columns: auto auto;
-  column-gap: calc(20 * var(--u, 0.6px));
+  column-gap: calc(20 * var(--u));
+  /* One layout for every card (owner correction C, round 5): as wide as its content up to 520 units, never stretched. */
   width: max-content;
-  max-width: calc(520 * var(--u, 0.6px));
-  /* The placement may lengthen the card to cover a label whole (D16); content stays at the top. */
-  min-height: calc(var(--h, 0) * var(--u, 0.6px));
-  min-width: calc(var(--w, 0) * var(--u, 0.6px));
-  max-height: calc(240 * var(--u, 0.6px)); /* CSS: min-height wins over max-height, so a lengthened card is not clipped */
+  max-width: calc(520 * var(--u));
+  max-height: calc(240 * var(--u));
   align-content: start;
-  padding: calc(10 * var(--u, 0.6px)) calc(16 * var(--u, 0.6px));
+  padding: calc(10 * var(--u)) calc(16 * var(--u));
   background: var(--g-ui-bg);
   border: 2px solid var(--g-ui-border);
   border-radius: 12px;
   /* A 4 px rim in the backdrop's colour (CARD_RIM_PX): what the rounded corners would leave showing of a covered line stays hidden. */
   box-shadow: 0 0 0 4px var(--g-panel);
   color: var(--g-text);
-  font-size: calc(23.4 * var(--u, 0.6px)); /* 14 px at 360 x 640 (D21) */
-  line-height: calc(28 * var(--u, 0.6px));
+  font-size: calc(23.4 * var(--u)); /* 14 px at 360 x 640 (D21) */
+  line-height: calc(28 * var(--u));
   overflow: hidden;
   pointer-events: none;
 }
@@ -367,50 +374,77 @@
   font-weight: 700;
 }
 
-/* --- the Door and the return control: 80 by 85 units (48 by 51 px), the same rectangle (L1, R3.9, R3.14) --- */
-#ui .graveyard .door,
+/* --- the Door: 120 by 240 units (72 by 144 px at 360 x 640) (room-furniture D1; R1.3); the return control: 80 by 40 units with its label (R2.12) --- */
+#ui .graveyard .door {
+  width: calc(120 * var(--u));
+  height: calc(240 * var(--u));
+  /* The lift (R9.2, R9.6): main.ts writes --door-lift (room units) on #app; the drawn Door reads the same value. No transition, in any mode. */
+  top: calc((var(--y, 0) - var(--door-lift, 0)) * var(--u));
+}
+
 #ui .graveyard .back {
-  width: calc(80 * var(--u, 0.6px));
-  height: calc(85 * var(--u, 0.6px));
+  width: calc(80 * var(--u));
+  height: calc(40 * var(--u));
 }
 
-/* The Door a hand can open: a lit doorway in an arched frame and an amber handle. It shows "no candle burns". */
+/* The Door a hand can open: the drawn wood and its stone arch show through, and an amber handle sits on it. It shows "no candle burns".
+   The border is transparent (it keeps the box and the arch shape the focus outline follows); no outline is drawn round the Door
+   (night-and-graveyard owner correction 1). Forced colours draw a CanvasText border below. */
+/* Owner correction, 2026-11-28 (room-furniture R1.12): the focus and hover line is this border, not an outline. It lies on the drawn Door's
+   own edge (the stone arch and the jambs) and has no bottom side, so it ends at the floor line; the bottom corners are square so the jambs
+   run straight down to it. --door-line is at least 3 CSS px (2 units where that is more), the controls' ring width. The hit area (::before)
+   stays invisible and draws no line. */
 #ui .graveyard button.door {
+  --door-line: max(3px, var(--g-line));
   background: transparent;
-  border: var(--g-line) solid var(--g-text);
-  border-radius: calc(40 * var(--u, 0.6px)) calc(40 * var(--u, 0.6px)) calc(4 * var(--u, 0.6px)) calc(4 * var(--u, 0.6px));
+  border: var(--door-line) solid transparent;
+  border-bottom-width: 0;
+  border-radius: calc(60 * var(--u)) calc(60 * var(--u)) 0 0;
 }
 
-#ui .graveyard button.door::before { display: none; }
+#ui .graveyard button.door:focus-visible {
+  outline: none;
+  border-color: var(--g-focus);
+}
 
+/* In the landscape composition the deeper table top (y 868 to 878, scene.css) is drawn over the Door's last 16 units, so the floor line the
+   eye sees is y 868: the line stops there. The box and the place of the Door are unchanged; only its last 16 units are cut off. */
+#scene[data-landscape] ~ #ui .graveyard button.door {
+  clip-path: inset(0 0 calc(16 * var(--u)) 0);
+}
+
+/* The hit area (R13.5, R1.3): where the drawn Door is under 44 CSS px wide or tall, a transparent box widens the target to 44 px, centred on
+   the Door. The border, the focus outline and the drawing stay on the Door itself, so they keep following the arch (R9.3). */
+#ui .graveyard button.door::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * (max(0px, (44px - 120 * var(--u)) / 2) + var(--door-line)));
+  right: calc(-1 * (max(0px, (44px - 120 * var(--u)) / 2) + var(--door-line)));
+  top: calc(-1 * (max(0px, (44px - 240 * var(--u)) / 2) + var(--door-line)));
+  bottom: calc(-1 * max(0px, (44px - 240 * var(--u)) / 2));
+  background: transparent;
+}
+
+/* The handle: 18 units across, its centre at (105, 800) in room units (26 units in from the Door's right side, 156 below its top), wherever
+   the border is; the latch plate in the room is centred on it (owner correction, 2026-11-28, room-furniture R1.11). */
 #ui .graveyard button.door::after {
   content: "";
   position: absolute;
-  right: calc(14 * var(--u, 0.6px));
-  top: calc(40 * var(--u, 0.6px));
-  width: calc(11 * var(--u, 0.6px));
-  height: calc(11 * var(--u, 0.6px));
+  right: calc(26 * var(--u) - var(--door-line));
+  top: calc(147 * var(--u) - var(--door-line));
+  width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
   background: var(--g-amber);
   border-radius: 50%;
   box-shadow: 0 0 0 1px #05070d;
 }
 
-/* The shut door: dark, barred across, no handle, not focusable. It shows "a focus session is running". */
+/* The shut door: not focusable, no handle. It shows "a focus session is running". Its bar is drawn in the room (the iron bar and its two brackets
+   in the scene's door wood, lit like the planks), so this box draws nothing; forced colours hide the room's art and draw the bar below. */
 #ui .graveyard .door-shut {
   background: transparent;
-  border: var(--g-line) solid var(--g-text);
-  border-radius: calc(40 * var(--u, 0.6px)) calc(40 * var(--u, 0.6px)) calc(4 * var(--u, 0.6px)) calc(4 * var(--u, 0.6px));
-}
-
-#ui .graveyard .door-shut::after {
-  content: "";
-  position: absolute;
-  left: calc(-1 * var(--g-line));
-  right: calc(-1 * var(--g-line));
-  top: calc(36 * var(--u, 0.6px));
-  height: calc(7 * var(--u, 0.6px));
-  background: var(--g-text-subtle);
-  box-shadow: 0 0 0 1px #05070d;
+  border: var(--g-line) solid transparent;
+  border-radius: calc(60 * var(--u)) calc(60 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
 }
 
 /* The return control: the same place as the Door, in the interface's control look (warm fill, amber border), like Settings (D17). */
@@ -418,19 +452,42 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: calc(3 * var(--u));
+  padding: 0 calc(4 * var(--u));
   background: var(--g-ui-bg);
   border: 2px solid var(--g-ui-border);
   border-radius: 10px;
 }
 
 #ui .graveyard .back-icon {
-  width: calc(34 * var(--u, 0.6px));
-  height: calc(34 * var(--u, 0.6px));
+  flex: none;
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
   fill: none;
   stroke: currentColor;
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* The visible label: two lines of 13-unit text on a 14-unit line, inside the 80 by 40 face. */
+#ui .graveyard .back-text {
+  font-size: calc(13 * var(--u));
+  line-height: calc(14 * var(--u));
+  font-weight: 700;
+  text-align: left;
+  white-space: normal;
+}
+
+/* The hit target reaches past the 40-unit face to at least 44 CSS px (R2.12); the face and its ring stay as drawn. */
+#ui .graveyard .back::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
 }
 
 /* --- hover is for pointers that can hover; nothing depends on it (the card carries the meaning) --- */
@@ -450,24 +507,54 @@
   outline-offset: 3px;
 }
 
-/* --- the open card's marker: the same ring on the item the card describes, by keyboard, tap or hover; one item at most (D22) --- */
+/* --- the open card's marker (D22) and the items' focus (night-and-graveyard R12.10, owner corrections): no rectangle. One ring
+   (view-dom.ts ringSvg) moves to the item with the visible focus, else to the open card's item: one ivory line along the item's own
+   outline, 3 px outside it (a 6 px stroke clipped to the outside), and a soft glow. Hit rectangles and targets are unchanged. --- */
+#ui .graveyard .item:focus-visible,
 #ui .graveyard .item[data-card-open] {
-  outline: 3px solid var(--g-focus);
-  outline-offset: 3px;
+  outline: none;
 }
+
+#ui .graveyard .item-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--g-focus);
+  stroke-linejoin: round;
+}
+#ui .graveyard svg.place,
+#ui .graveyard svg.p-front { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; display: block; pointer-events: none; }
+#ui .graveyard .ring-line { stroke-width: 6px; }
+#ui .graveyard .ring-glow { stroke-width: 8px; stroke-opacity: 0.5; }
 
 /* --- forced colours and more contrast: the system's colours, the borders and the ring still show --- */
 @media (forced-colors: active) {
   #ui .graveyard .panel,
   #ui .graveyard .card,
   #ui .graveyard .stone,
-  #ui .graveyard button.door,
-  #ui .graveyard .door-shut,
   #ui .graveyard .back {
     background: Canvas;
     border-color: CanvasText;
     color: CanvasText;
   }
+
+  #ui .graveyard button.door,
+  #ui .graveyard .door-shut {
+    background: transparent;
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+
+  /* The full system border stays on the usable Door here (its foot too); focus turns it Highlight. */
+  #ui .graveyard button.door { border-bottom-width: var(--door-line); }
+  #scene[data-landscape] ~ #ui .graveyard button.door { clip-path: none; }
+  #ui .graveyard button.door:focus-visible { border-color: Highlight; }
 
   #ui .graveyard .stone::before { background: CanvasText; }
   #ui .graveyard .stone::after,
@@ -485,25 +572,47 @@
   #ui .graveyard .stub-wax,
   #ui .graveyard .stub-wick,
   #ui .graveyard .stub::after,
-  #ui .graveyard button.door::after,
   #ui .graveyard .door-shut::after {
     background: CanvasText;
   }
 
-  #ui .graveyard button.door::before {
-    background: Canvas;
-    border: 1px solid CanvasText;
+  #ui .graveyard button.door::after { background: Highlight; }
+  /* The room's art is hidden here, so the barred state keeps a CanvasText bar across the shut Door (the drawn iron bar is not shown). */
+  #ui .graveyard .door-shut::after {
+    content: "";
+    position: absolute;
+    left: calc(-1 * var(--g-line));
+    right: calc(-1 * var(--g-line));
+    top: calc(140 * var(--u));
+    height: calc(14 * var(--u));
   }
+  /* The Place's art is hidden, but the lighthouse stays, in system colours, so the lamp's two states stay apart (R12.6). */
+  #ui .graveyard svg.place > g > :not(.p-tower),
+  #ui .graveyard svg.p-front { display: none; }
+  #ui .graveyard .p-tower { forced-color-adjust: none; fill: CanvasText; stroke: CanvasText; }
+  #ui .graveyard .p-tower .p-lamp { fill: Canvas; }
+  #ui .graveyard .p-tower :is(.p-bars, .p-rail) { fill: none; stroke: CanvasText; }
+  #ui .graveyard .p-tower .p-win { fill: Canvas; stroke: CanvasText; stroke-opacity: 1; }
+  #ui .graveyard [data-lamp="lit"] .p-tower .p-lamp { fill: Highlight; }
 
   #ui .graveyard :focus-visible,
   #ui .graveyard .item[data-card-open] {
     outline-color: Highlight;
   }
+
+  /* The shaped outline is drawn in colours the system replaces; the system's ring takes its place on the items. */
+  #ui .graveyard .item:focus-visible,
+  #ui .graveyard .item[data-card-open] {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+  }
+
+  #ui .graveyard .item-ring { display: none !important; }
 }
 
 @media (prefers-contrast: more) {
   #ui .graveyard {
-    --g-line: max(2px, calc(3 * var(--u, 0.6px)));
+    --g-line: max(2px, calc(3 * var(--u)));
     --g-text-subtle: #efe6cf;
     --g-stone-edge: #ffffff;
   }
@@ -516,29 +625,69 @@
   }
 }
 
-@media (forced-colors: active) {
- #ui .graveyard button.door, #ui .graveyard .door-shut { background: transparent; border-color: CanvasText; }
- #ui .graveyard .door-shut::after { background: CanvasText; }
- #ui .graveyard button.door::after { background: Highlight; }
-}
-
 /* Room-art Place sky and ground palette. */
 #ui .graveyard { --window-night: #0d1424; --window-moon: #1a2540; --window-dawn: #566683; --dawn-cool: #4a5a78; --dawn-warm: #5a4a52; --room-night: #05070d; }
-#ui .graveyard svg.place { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; display: block; }
 #ui .graveyard { --set-earth-a: #5b4a3e; --set-earth-b: #3a2f28; --set-pebble: #6a5a4c; --set-blade: #566650; --set-mound: #745e4c; --set-stone-side: #566683; --set-shadow: #05070d;
   --set-board-top: #7a5c3c; --set-board-front: #6a4e30; --set-board-grain: #33261a; --set-iron: #2c313f;
   --set-sky-low: #2f3f66; --set-hill-far: #121a2e; --set-hill-mid: #0c1222; --set-hill-near: #070a11; --sky-star: #dfe8ff; }
-.ps-0 { stop-color: color-mix(in srgb, var(--window-dawn) calc(var(--dawn) * 100%), var(--window-night)); }
-.ps-1 { stop-color: color-mix(in srgb, var(--dawn-cool) calc(var(--dawn) * 100%), var(--window-moon)); }
-.ps-2 { stop-color: color-mix(in srgb, var(--dawn-warm) calc(var(--dawn) * 100%), var(--set-sky-low)); }
+/* night-and-graveyard R5.2: the sky keeps its night colours at dawn; the Dawn glow is its own band and sun, below. */
+.ps-0 { stop-color: var(--window-night); } .ps-1 { stop-color: var(--window-moon); } .ps-2 { stop-color: var(--set-sky-low); }
 .pg-h { stop-color: var(--set-earth-a); } .pg-0 { stop-color: var(--set-earth-a); } .pg-1 { stop-color: var(--set-earth-b); }
-.p-stars { opacity: calc(1 - var(--dawn)); } .p-stars circle { fill: var(--sky-star); }
-.p-tower { fill: var(--set-hill-near); } .p-hill-far { fill: var(--set-hill-far); } .p-hill-mid { fill: var(--set-hill-mid); } .p-hill-near { fill: var(--set-hill-near); }
+/* R4.1: background stars, dim sky surface (2.9:1 to 3.3:1 at 0.20); R4.2: state stars at full strength; R4.10: the ivory moon. */
+#ui .graveyard { --tower-rim: #8fa0c4; --moon-lit: #e8e4d8; --grass-lit: color-mix(in srgb, var(--g-amber) 22%, var(--set-blade)); }
+.p-stars { fill: none; stroke: var(--sky-star); stroke-width: 2.6; stroke-linecap: round; opacity: 0.2; }
+.p-state-star { fill: var(--sky-star); } .p-halo { fill: var(--sky-star); opacity: 0.22; } .p-moon { fill: var(--moon-lit); }
+/* R3: the tower with its moonlit rim; the lamp's glass amber when lit, the Door's dark face when dark; the beam sweeps (10 s). */
+.p-tower { fill: var(--set-hill-near); stroke: var(--tower-rim); stroke-width: 2; stroke-linejoin: round; }
+.p-tower .p-lamp { fill: var(--g-face); } [data-lamp="lit"] .p-tower .p-lamp { fill: var(--g-amber); }
+/* Owner correction after deployment, 2026-11-26: the lantern's glazing bars and gallery rail (strokes), its cap, and the tower's windows and
+   bands. All still: only the glass changes with the lamp. */
+.p-tower .p-bars { fill: none; stroke: var(--set-hill-near); stroke-width: 1.2; stroke-linecap: butt; }
+.p-tower .p-rail { fill: none; stroke-width: 1.2; stroke-linecap: round; }
+.p-tower .p-win { fill: var(--set-hill-mid); stroke-width: 1; stroke-opacity: 0.6; }
+.pl-0 { stop-color: var(--g-amber); stop-opacity: 0.55; } .pl-1 { stop-color: var(--g-amber); stop-opacity: 0; }
+.pb-0 { stop-color: var(--g-amber); stop-opacity: 0.22; } .pb-1 { stop-color: var(--g-amber); stop-opacity: 0; }
+/* At rest (and under reduced motion) the beam points down and to the left over the hills, at BEAM.still (R3.8). */
+.p-beam { transform-box: view-box; transform-origin: 540px 82px; transform: rotate(28deg); animation: beam-sweep 10s linear infinite; }
+@keyframes beam-sweep { 0% { transform: rotate(35deg); opacity: 0; } 8%, 92% { opacity: 1; } 100% { transform: rotate(-35deg); opacity: 0; } }
+[data-lamp="dark"] :is(.p-beam-clip, .p-lamp-glow) { display: none; }
+/* R6: each grass clump stirs once as the beam passes it (its --d from its angle), with the beam's tint; still under a dark lamp. */
+.p-grass { fill: none; stroke: var(--set-blade); stroke-width: 1.6; stroke-linecap: round; transform-box: fill-box; transform-origin: 50% 100%; animation: grass-stir 10s linear var(--d, 0s) infinite; }
+@keyframes grass-stir { 0%, 7%, 100% { transform: none; stroke: var(--set-blade); } 3% { transform: rotate(var(--a, 10deg)); stroke: var(--grass-lit); } }
+[data-lamp="dark"] .p-grass { animation: none; }
+/* R5: the low sun and the glow band show while the phase is burned-out, by the room's own --dawn, with its 3 s fade. */
+/* Owner item D: a bright warm disc (--sun-core to --sun-disc) inside a soft glow that fades to nothing, and a warm band. */
+#ui .graveyard { --sun-core: #fff2cc; --sun-disc: #f6b45c; }
+.psn-0 { stop-color: var(--sun-core); } .psn-1 { stop-color: var(--sun-disc); } .psn-2 { stop-color: var(--sun-disc); stop-opacity: 0.42; } .psn-3 { stop-color: var(--sun-disc); stop-opacity: 0; }
+.p-sun, .p-glow { opacity: var(--dawn); transition: opacity 3s; }
+/* Owner correction after deployment, 2026-11-26: while the sun shows (--dawn 1) the moon is a pale disc at 40% of its night strength and its
+   lit side faces the sun, which stands left of it: the whole moon, mask included, is mirrored about its own centre. At night (--dawn 0) it is
+   unchanged. The phase it shows does not change. */
+.p-moon { opacity: calc(1 - 0.6 * var(--dawn, 0)); transform-box: view-box; transform-origin: 430px 72px; transform: scaleX(calc(1 - 2 * var(--dawn, 0))); transition: opacity 3s; }
+.pd-0 { stop-color: var(--dawn-cool); stop-opacity: 0; } .pd-1 { stop-color: color-mix(in srgb, var(--sun-disc) 60%, var(--dawn-warm)); stop-opacity: 0.7; } .pd-2 { stop-color: color-mix(in srgb, var(--sun-disc) 80%, var(--dawn-warm)); stop-opacity: 0.8; }
+/* R4.5: the falling star, 1.5 s, ending at the newest state star with a brief flash. */
+.p-fall { fill: none; stroke: var(--sky-star); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.12 2; stroke-dashoffset: 0.12; animation: fall-streak 1.5s ease-in forwards; }
+.p-fall-head { fill: var(--sky-star); opacity: 0; animation: fall-head 1.5s ease-in forwards; }
+@keyframes fall-streak { 85% { opacity: 1; } 100% { stroke-dashoffset: -0.88; opacity: 0; } }
+/* R4.14: the newest state star waits dim for the falling star's 1.5 s, flashes (brighter, 1.5 times larger) for 400 ms and settles to its resting look. */
+.p-state-star.p-arrive { transform-box: fill-box; transform-origin: 50% 50%; animation: star-arrive 1.9s linear both; }
+@keyframes star-arrive { 0%, 78.9% { opacity: 0.15; transform: scale(1); } 84.2% { opacity: 1; fill: #fff; transform: scale(1.6); } 100% { opacity: 1; fill: var(--sky-star); transform: scale(1); } }
+@keyframes fall-head { 0%, 80% { opacity: 0; } 90% { opacity: 0.9; } 100% { opacity: 0; } }
+/* R12.5, R3.8, R6.4: the still version: the beam at one angle (straight down), the clumps under it leaning and lit, no fades. */
+@media (prefers-reduced-motion: reduce) {
+  .p-beam, .p-grass, .p-fall, .p-fall-head, .p-arrive { animation: none !important; }
+  .p-sun, .p-glow, .p-moon { transition: none !important; }
+  [data-lamp="lit"] .p-grass[data-under] { transform: rotate(8deg); stroke: var(--grass-lit); }
+  [data-lamp="lit"] .p-grass[data-under="l"] { transform: rotate(-8deg); }
+} .p-hill-far { fill: var(--set-hill-far); } .p-hill-mid { fill: var(--set-hill-mid); } .p-hill-near { fill: var(--set-hill-near); }
 .e-pebble { stroke: var(--set-pebble); stroke-width: 3; stroke-linecap: round; stroke-opacity: .48; fill: #3b3128; fill-opacity: .58; }
 .e-blade { stroke: var(--set-blade); stroke-width: 1.3; stroke-linecap: round; fill: none; stroke-opacity: 0.7; }
-.p-mound { fill: var(--set-mound); } .p-tuft { stroke: var(--set-blade); stroke-width: 2; stroke-linecap: round; fill: none; }
-.p-side { fill: var(--set-stone-side); } .p-shadow { fill: var(--set-shadow); fill-opacity: 0.6; }
+/* Round 7: the mound fades into the ground below (opaque to MOUND_OPAQUE of its height, past the buried foot); the part in front of
+   the stone is that same opaque colour; a soft contact line marks where the stone goes into the earth. */
+.p-mound { fill: url(#cw-mound-fade); } .p-cap { fill: var(--set-mound); }
+.mf-0 { stop-color: var(--set-mound); } .mf-1 { stop-color: var(--set-mound); stop-opacity: 0; }
+.p-tuft { stroke: var(--set-blade); stroke-width: 2; stroke-linecap: round; fill: none; }
+.p-side { fill: var(--set-stone-side); } .p-shadow { fill: var(--set-shadow); fill-opacity: 0.28; }
+.s-back { fill: var(--set-board-front); fill-opacity: 0.55; } .s-planks { fill: var(--set-board-top); stroke: var(--set-board-grain); stroke-width: 2; } .s-leg { fill: var(--set-board-front); } .s-shadow { fill: var(--set-shadow); fill-opacity: 0.6; }
 .b-top { fill: var(--set-board-top); } .b-front { fill: var(--set-board-front); } .b-grain { stroke: var(--set-board-grain); stroke-width: 1; fill: none; } .b-iron { fill: var(--set-iron); }
 .p-night { fill: var(--room-night, #05070d); }
-
-@media (forced-colors: active) { #ui .graveyard svg.place { display: none; } }

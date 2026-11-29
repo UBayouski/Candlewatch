@@ -10,6 +10,10 @@ export interface ChooserElements {
   /** The three presets, in the order of PRESET_LENGTHS_MIN. */
   readonly presets: readonly HTMLButtonElement[];
   readonly custom: HTMLInputElement;
+  /** The box the custom field fills; it is the placed element and holds the unit beside the field's text. */
+  readonly box: HTMLElement;
+  /** The unit "min" after the custom field's text, hidden from assistive technology. */
+  readonly unit: HTMLElement;
 }
 
 export interface SwitchElements {
@@ -32,6 +36,8 @@ export interface Elements {
   readonly watch: HTMLElement;
   readonly time: HTMLElement;
   readonly status: HTMLElement;
+  /** The spider's hidden sentence (room-furniture R6.7). */
+  readonly spider: HTMLElement;
   readonly pause: HTMLButtonElement;
   readonly pauseLabel: HTMLElement;
   readonly pauseIcon: SVGElement;
@@ -109,8 +115,13 @@ function buildChooser(doc: Document, prefix: string, labelledBy: string | null):
     "aria-label": STRINGS.length.custom,
     placeholder: STRINGS.length.placeholder,
   });
-  group.append(...presets, custom);
-  return { group, presets, custom };
+  // The field fills a box that also holds the unit "min" as its own text, so the caret and the digits never run into the word
+  // (apply.ts writes the measured widths that centre the digits and the unit as one group).
+  const box = make(doc, "span", { class: "custom-box" });
+  const unit = make(doc, "span", { class: "custom-unit", "aria-hidden": "true" }, STRINGS.length.unit);
+  box.append(custom, unit);
+  group.append(...presets, box);
+  return { group, presets, custom, box, unit };
 }
 
 function buildSwitch(doc: Document, id: string): SwitchElements {
@@ -140,6 +151,8 @@ export function buildInterface(doc: Document, root: HTMLElement): Elements {
   });
   const counter = make(doc, "span", { id: "intent-counter", class: "counter", "aria-hidden": "true" });
   const hint = make(doc, "span", { id: "intent-hint", class: "sr-only" });
+  // The spider's sentence (room-furniture R6.7): visually hidden, not live, not focusable, after the status line.
+  const spider = make(doc, "p", { id: "spider-text", class: "sr-only" });
   const intentBox = make(doc, "div", { id: "intent-box", class: "intent-box" });
   intentBox.append(intent, counter, hint);
   const light = make(doc, "button", { id: "light", type: "submit", class: "primary" });
@@ -179,7 +192,7 @@ export function buildInterface(doc: Document, root: HTMLElement): Elements {
     ]),
     settingsLabel,
   );
-  watch.append(time, status, pause, snuff, settingsButton);
+  watch.append(time, status, spider, pause, snuff, settingsButton);
 
   // --- the live region ---
   const live = make(doc, "div", { id: "live", role: "status", class: "sr-only" });
@@ -219,6 +232,7 @@ export function buildInterface(doc: Document, root: HTMLElement): Elements {
     watch,
     time,
     status,
+    spider,
     pause,
     pauseLabel,
     pauseIcon,

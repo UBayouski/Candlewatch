@@ -26,7 +26,9 @@ const SAMPLE: SceneModel = {
   stub: 0,
   lightRadius: 1,
   dawn: 0,
-  cooling: false,
+  moonX: 250,
+  moonY: 210,
+  spiderLevel: 0,
   flickerLean: 0,
   flickerHeight: 0,
   flickerGlow: 0,
@@ -48,9 +50,9 @@ describe("MOTION_FIELDS", () => {
     for (const field of MOTION_FIELDS) expect(Object.keys(SAMPLE)).toContain(field);
   });
 
-  it("the model has 19 fields: 13 state and 6 motion", () => {
-    expect(Object.keys(SAMPLE)).toHaveLength(19);
-    expect(Object.keys(SAMPLE).filter((k) => !(MOTION_FIELDS as readonly string[]).includes(k))).toHaveLength(13);
+  it("the model has 21 fields: 15 state and 6 motion (R11A.3 removed cooling; room-furniture D4 added spiderLevel)", () => {
+    expect(Object.keys(SAMPLE)).toHaveLength(21);
+    expect(Object.keys(SAMPLE).filter((k) => !(MOTION_FIELDS as readonly string[]).includes(k))).toHaveLength(15);
   });
 });
 
@@ -91,7 +93,17 @@ describe("FLAME_LOOK", () => {
   it("matches the table in the design", () => {
     expect(FLAME_LOOK.steady).toEqual({ flameHeight: 1, flameBlue: 0, flameRagged: 0, flameGlow: 1, smoke: 0 });
     expect(FLAME_LOOK.guttering).toEqual({ flameHeight: 0.6, flameBlue: 0, flameRagged: 1, flameGlow: 0.55, smoke: 0 });
-    expect(FLAME_LOOK.paused).toEqual({ flameHeight: 0.35, flameBlue: 1, flameRagged: 0, flameGlow: 0.35, smoke: 0 });
+    // Owner correction, 2026-11-28 (task 14.2): the paused halo is about twice as strong and 1.3 times as large (glow 0.35 became 0.75); the flame is unchanged.
+    expect(FLAME_LOOK.paused).toEqual({ flameHeight: 0.35, flameBlue: 1, flameRagged: 0, flameGlow: 0.75, smoke: 0 });
+    const radius = (glow: number) => 120 * (0.5 + 0.5 * glow);
+    expect(0.75 / 0.35).toBeGreaterThan(1.9);
+    expect(0.75 / 0.35).toBeLessThan(2.3);
+    expect(radius(FLAME_LOOK.paused.flameGlow) / radius(0.35)).toBeGreaterThan(1.25);
+    expect(radius(FLAME_LOOK.paused.flameGlow) / radius(0.35)).toBeLessThan(1.35);
+    // still smaller and fainter than the lit halo, and blue (cool), so paused and lit cannot be confused
+    expect(radius(FLAME_LOOK.paused.flameGlow)).toBeLessThan(radius(FLAME_LOOK.steady.flameGlow));
+    expect(FLAME_LOOK.paused.flameGlow).toBeLessThan(FLAME_LOOK.steady.flameGlow);
+    expect(FLAME_LOOK.paused.flameBlue).toBe(1);
     expect(FLAME_LOOK.unlit.flameHeight).toBe(0);
     expect(FLAME_LOOK.smoke.smoke).toBe(1);
   });

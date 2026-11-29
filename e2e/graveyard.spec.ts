@@ -451,6 +451,9 @@ test.describe("a tap leaves the styled colours alone (D20)", () => {
       expect(await viewOf(page)).toBe("graveyard");
       for (const h of await highlights()) expect(h, h).toMatch(/: rgba\(0, 0, 0, 0\)$/);
       await tapAway(page);
+      // night-and-graveyard R12.10: the open card's marker now follows the item's shape (round the stone's foot, round the stub's wax),
+      // so it is hidden for this comparison; what is checked here is that the tap adds no highlight. The marker is checked below.
+      await page.addStyleTag({ content: "#graveyard .item-ring{display:none!important}" });
       for (const selector of ["#graveyard-stones button.item", "#graveyard-shelf button.item"]) {
         const item = page.locator(selector).first();
         const box = await item.boundingBox();
@@ -477,11 +480,14 @@ test.describe("a tap leaves the styled colours alone (D20)", () => {
 const markers = (page: Page): Promise<{ id: string; outline: string }[]> =>
   page.evaluate(() =>
     [...document.querySelectorAll("#graveyard button.item[data-card-open]")].map((el) => {
+      // night-and-graveyard R12.10: no rectangle; the view's one ring is shown on this item's outline.
       const cs = getComputedStyle(el);
-      return { id: el.id, outline: `${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor} ${cs.outlineOffset}` };
+      const ring = document.querySelector("#graveyard .item-ring");
+      const shaped = ring !== null && getComputedStyle(ring).display !== "none" && ring.getAttribute("data-for") === el.id;
+      return { id: el.id, outline: cs.outlineStyle === "none" && shaped ? "shaped" : `${cs.outlineStyle} ${String(shaped)}` };
     }),
   );
-const RING = "3px solid rgb(239, 230, 207) 3px";
+const RING = "shaped";
 
 test.describe("the open card's item carries the marker (D22, costume review finding)", () => {
   test("on the phone: a tapped item shows the ivory ring while its card is open, and loses it when the card hides", async ({ browser }) => {

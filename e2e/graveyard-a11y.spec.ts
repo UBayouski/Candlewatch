@@ -23,6 +23,7 @@ import {
 } from "./graveyard-fixtures";
 import type { Rect } from "./graveyard-fixtures";
 import { colourAt } from "./scene-fixtures";
+import { luminance as lum, ratio as ratioOf, rgbAt } from "./room-art-fixtures";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -242,12 +243,60 @@ async function ringContrast(page: Page, rect: Rect): Promise<{ ratio: number; ri
   const ring = rows.slice(3, 6).reduce((a, b) => (luminance(b) > luminance(a) ? b : a));
   return { ratio: contrast(ring, gap), ring, gap };
 }
+/**
+ * night-and-graveyard R12.10: the focused Item has no rectangle outline; it shows an outline that follows its shape. Read across the
+ * outline as single pixels on a horizontal line: for a stone from 12 px outside its face's left edge to 12 px inside, at the face's
+ * middle; for a stub from 12 px left of its wax to the wax. The brightest run (the ivory stroke) must be at least 2 px wide and at least
+ * 3:1 against the darkest pixel within 4 px of it on each side (what is next to it). Forced colours: the system ring shows instead.
+ */
+async function checkShaped(page: Page, kind: "stone" | "stub", width: number): Promise<void> {
+  await page.mouse.move(0, 0);
+  const seen = await page.evaluate((k) => {
+    const el = document.activeElement as HTMLElement;
+    const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+    // The view's one ring (owner correction 1, round 4): on this item, a line whose visible half lies outside the outline.
+    const ring = document.querySelector("#graveyard .item-ring") as Element;
+    const common = { cls: el.className, outline: cs.outlineStyle, shown: getComputedStyle(ring).display, on: ring.getAttribute("data-for") === el.id,
+      line: getComputedStyle(ring.querySelector(".ring-line") as Element).strokeWidth };
+    if (k === "stone") {
+      const art = getComputedStyle(el, "::before");
+      return { ...common, x: r.x + parseFloat(art.left), y: r.y + parseFloat(art.top) + parseFloat(art.height) * 0.62 };
+    }
+    const wax = (el.querySelector(".stub-wax") as HTMLElement).getBoundingClientRect();
+    return { ...common, x: wax.x, y: wax.y + wax.height / 2 };
+  }, kind);
+  expect(seen.cls).toContain(kind);
+  expect(seen.outline, `${kind}: no rectangle outline`).toBe("none");
+  expect(seen.shown).not.toBe("none");
+  expect(seen.on, `${kind}: the ring is on the focused item`).toBe(true);
+  // A 6 px stroke clipped to the outside of the outline: 3 px of it show.
+  expect(parseFloat(seen.line) / 2).toBeGreaterThanOrEqual(2);
+  const png = await page.screenshot({ animations: "disabled" });
+  const xs = Array.from({ length: kind === "stone" ? 25 : 13 }, (_, i) => Math.round(seen.x) - 12 + i);
+  const row: [number, number, number][] = xs.map((x) => rgbAt(png, x, Math.round(seen.y)));
+  const ls = row.map((c) => lum(c));
+  const top = Math.max(...ls), peak = ls.indexOf(top);
+  const bright = ls.filter((l) => l >= top * 0.6).length;
+  const near = (from: number, to: number): number => Math.min(...ls.slice(Math.max(0, from), Math.max(0, to)));
+  const darkL = Math.min(near(peak - 6, peak - 1), near(peak + 2, peak + 7));
+  const reading = ratioOf(row[peak] ?? [0, 0, 0], row[ls.indexOf(darkL)] ?? [0, 0, 0]);
+  const dark = row[ls.indexOf(darkL)];
+  console.log(`SHAPED ${width} ${kind} peak ${JSON.stringify(row[peak])} next ${JSON.stringify(dark)} ratio ${reading.toFixed(2)} bright px ${bright}`);
+  expect(reading, `${kind} outline against what is next to it`).toBeGreaterThanOrEqual(3);
+  expect(bright, `${kind} outline width in px`).toBeGreaterThanOrEqual(2);
+  await page.emulateMedia({ forcedColors: "active" });
+  const forced = await page.evaluate(() => { const cs = getComputedStyle(document.activeElement as Element); return { style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) }; });
+  expect(forced.style, `${kind} in forced colours`).toBe("solid");
+  expect(forced.width).toBeGreaterThanOrEqual(2);
+  await page.emulateMedia({ forcedColors: "none" });
+}
+
 test.describe("E6: the focus indicator", () => {
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 360, height: 640 },
   ]) {
-    test(`an Item, the Door and the return control show the 3 px ivory ring with a 3 px offset, at least 3:1 (${viewport.width} x ${viewport.height})`, async ({ browser }) => {
+    test(`the Door and the return control show the 3 px ivory ring, and a stone and a stub the shaped outline (R12.10), at least 3:1 (${viewport.width} x ${viewport.height})`, async ({ browser }) => {
       const app = await openGraveyardApp(browser, { fixture: graveyardFixture("idle-small", "idle", smallHistory), viewport });
       try {
         const { page } = app;
@@ -262,18 +311,29 @@ test.describe("E6: the focus indicator", () => {
           expect(measured.ratio, `${id}: ring ${JSON.stringify(measured.ring)} against the gap ${JSON.stringify(measured.gap)}`).toBeGreaterThanOrEqual(3);
           console.log(`RING ${viewport.width} ${id} ${measured.ratio.toFixed(2)} ring ${JSON.stringify(measured.ring)} gap ${JSON.stringify(measured.gap)}`);
         };
-        // The Door, by Tab from the start of the page (length, intent, Light, the Door).
+        // The Door, by Tab from the start of the page (length, intent, Light, the Door). Owner correction, 2026-11-28 (room-furniture
+        // R1.12): its focus line is its own ivory border on the drawn Door's edge, open at the foot, at least 3 px; no outline. Its 3:1 against
+        // the wall is measured from pixels in e2e/door.spec.ts.
         for (let i = 0; i < 4; i++) await press(page, "Tab");
-        await check("door");
-        // An Item: the view opens on the first stone (with g: Enter is the room's Light key).
+        await page.mouse.move(0, 0);
+        const door = await page.evaluate(() => {
+          const el = document.activeElement as Element, cs = getComputedStyle(el);
+          return { id: el.id, focus: el.matches(":focus-visible"), outline: cs.outlineStyle, colour: cs.borderLeftColor, top: cs.borderTopColor,
+            width: parseFloat(cs.borderLeftWidth), bottom: parseFloat(cs.borderBottomWidth) };
+        });
+        expect(door).toMatchObject({ id: "door", focus: true, outline: "none", bottom: 0 });
+        expect(parseRgb(door.colour)).toEqual(IVORY);
+        expect(door.top).toBe(door.colour);
+        expect(door.width).toBeGreaterThanOrEqual(3);
+        // An Item: the view opens on the first stone (with g: Enter is the room's Light key). Items show the shaped outline of
+        // night-and-graveyard R12.10 instead of the rectangle; the Door and the return control keep the ring checked above.
         await openView(page);
         expect(await viewOf(page)).toBe("graveyard");
-        const first = await page.evaluate(() => document.activeElement?.id ?? "");
-        await press(page, "Escape"); // the card covers what lies above the stone; hide it to read the ring's surroundings
-        await check(first);
+        await press(page, "Escape"); // the card covers what lies above the stone; hide it to read the outline's surroundings
+        await checkShaped(page, "stone", viewport.width);
         // A Stub, then the return control.
         await press(page, "Tab");
-        await check(await page.evaluate(() => document.activeElement?.id ?? ""));
+        await checkShaped(page, "stub", viewport.width);
         await press(page, "Tab");
         await check("graveyard-back");
       } finally {
@@ -307,7 +367,9 @@ test.describe("E6: text contrast from the computed colours against the real back
           const points=[[xs[0],ys[0]],[xs[1],ys[0]],[xs[2],ys[0]],[xs[2],ys[1]],[xs[2],ys[2]],[xs[1],ys[2]],[xs[0],ys[2]],[xs[0],ys[1]]] as [number,number][];
           let worst={ratio:Infinity,pixel:[0,0]};
           for(const [x,y] of points){
-            expect(x).toBeGreaterThanOrEqual(stage.ox);expect(x).toBeLessThanOrEqual(stage.ox+600*stage.scale);
+            // On landscape the Place runs edge to edge, and the shelf's Count_Line may stand right of the stand, past the stage
+            // (owner correction 3, round 4): every sample stays inside the viewport.
+            expect(x).toBeGreaterThanOrEqual(0);expect(x).toBeLessThanOrEqual((page.viewportSize()?.width??0));
             expect(y).toBeGreaterThanOrEqual(stage.oy);expect(y).toBeLessThanOrEqual(stage.oy+1000*stage.scale);
             const ratio=contrast(parseRgb(color),await colourAt(page,x,y));if(ratio<worst.ratio)worst={ratio,pixel:[x,y]};
           }

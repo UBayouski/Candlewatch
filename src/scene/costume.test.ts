@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { expect, it } from "vitest";
 import { ghostShape } from "../ghosts/silhouette";
 import { shelfBoard } from "../graveyard/place";
@@ -12,15 +12,33 @@ const sheets=["scene/scene.css","ghosts/ghosts.css","graveyard/graveyard.css"];
 const tokens=()=>[...ROOM_SVG.matchAll(/<\/?[A-Za-z][^>]*>/g)];
 it("room-art costume: no forbidden ornament words in source, constants or comments",()=>{
  const words=["bat","bats","pumpkin","jack-o-lantern","cobweb","cobwebs","spiderweb","spider","skull","skeleton","bones","cauldron","witch","broom","coffin","raven","crow"];
+ // Recorded exemption (owner decision 2026-11-27, product.md "The rule" and its Spider row; room-furniture R5 and R6): a familiar figure is
+ // allowed when it shows exactly one piece of state or is the lit still setting that figure needs. The spider shows how much of the pause
+ // allowance is used (R6); the cobweb is the still setting it hangs from (R5). Only these three words are exempt: "spiderweb" and the
+ // other 13 words stay banned, and the exempt words may appear only where R5/R6 put them: src/scene/ (drawing, constants, CSS, tests) and
+ // src/strings.ts (the spider's sentence). Any other scanned file using them still fails.
+ const exempt=new Set(["spider","cobweb","cobwebs"]);
+ const allowedFile=(file:string)=>file.startsWith(join(root,"scene")+sep)||file===join(root,"strings.ts");
  const pattern=new RegExp(`\\b(?:${words.join("|")})\\b`,"gi"),errors:string[]=[];
  for(const file of [...["scene","ghosts","graveyard"].flatMap(f=>walk(join(root,f))),join(root,"strings.ts")]){
   if(file===join(import.meta.dirname,"costume.test.ts"))continue;
-  const text=readFileSync(file,"utf8");for(const m of text.matchAll(pattern))errors.push(`${file}:${text.slice(0,m.index).split("\n").length}: ${m[0]}`);
+  const text=readFileSync(file,"utf8");for(const m of text.matchAll(pattern)){
+   if(exempt.has(m[0].toLowerCase())&&allowedFile(file))continue;
+   errors.push(`${file}:${text.slice(0,m.index).split("\n").length}: ${m[0]}`);
+  }
  }
  expect(errors).toEqual([]);
 });
+it("room-art costume: the exempted figures stay one cobweb and at most one spider in the room markup",()=>{
+ // Narrow by count (owner decision 2026-11-27; room-furniture R5, R6, D4): exactly one cobweb group, exactly one spider and one thread.
+ expect(ROOM_SVG.match(/<g class="cobweb">/g)??[]).toHaveLength(1);
+ expect(ROOM_SVG.match(/<g class="spider"/g)??[]).toHaveLength(1);
+ expect(ROOM_SVG.match(/class="thread"/g)??[]).toHaveLength(1);
+ expect(ROOM_SVG.match(/spiderweb/gi)??[]).toHaveLength(0);
+});
 it("room-art costume: non-state art uses the setting or the lit foreground of the dish",()=>{
- const allowed=new Set(["wall","night","dawn-tint","window","stars","candle","lit","holder-foreground","zone","setting","warm-tint"]),stack:{tag:string;allowed:boolean}[]=[],errors:string[]=[];
+ // spider-rig: the spider shows the pause allowance used (state, R6) and is drawn above the night layer (owner decision 2026-11-27).
+ const allowed=new Set(["wall","night","dawn-tint","window","stars","moon-glass","candle","lit","holder-foreground","holder-foreground-compact","zone","setting","warm-tint","spider-rig"]),stack:{tag:string;allowed:boolean}[]=[],errors:string[]=[];
  for(const m of tokens()){
   const raw=m[0],tag=raw.match(/^<\/?([\w-]+)/)?.[1]??"";
   if(raw.startsWith("</")){const last=stack.pop();if(last?.tag!==tag)errors.push(`unbalanced ${tag}`);continue;}

@@ -5,6 +5,8 @@ import type { Browser, Page } from "@playwright/test";
 import { INITIAL_STATE, serializeHistory, serializeSession, step } from "../src/engine";
 import type { State } from "../src/engine";
 import { HISTORY_KEY, SESSION_KEY } from "../src/storage/storage";
+import { chromium } from "@playwright/test";
+import { CAPTURE_ARGS, CAPTURE_FREEZE, CAPTURING } from "./capture-freeze";
 import { fontsLoaded } from "./font-fixtures";
 
 export const T0 = Date.UTC(2026, 10, 10, 20, 0, 0);
@@ -25,6 +27,9 @@ export const FIXTURES = {
   idle: { name: "idle", state: null, now: T0 },
   litStart: { name: "lit-start", state: lit(), now: T0 },
   litHalf: { name: "lit-half", state: lit(), now: T0 + 12.5 * MIN },
+  // 18.8 minutes (was 19): since the drips start on the near rim (room-furniture 13.8, R7.11), drip 2's full length on the compact dish
+  // ends at a head offset of 316.26 units, which 19 minutes (319.2) passes; 18.8 minutes (315.84) is after drip 3's mark (18.75).
+  litThreeDrips: { name: "lit-three-drips", state: lit(), now: T0 + 18.8 * MIN },
   litLastMinute: { name: "lit-last-minute", state: lit(), now: T0 + 24.5 * MIN },
   paused: { name: "paused", state: step(lit(), { type: "pause" }, T0 + 10 * MIN), now: T0 + 11 * MIN },
   burnedOut: { name: "burned-out", state: step(lit(), { type: "tick" }, T0 + 25 * MIN), now: T0 + 26 * MIN },
@@ -73,13 +78,17 @@ export interface OpenScene {
  * of the frozen time, so the same fixture draws the same pixels every time. Waits until the scene has painted twice.
  */
 export async function openScene(browser: Browser, fixture: Fixture, options: OpenOptions = {}): Promise<OpenScene> {
-  const context = await browser.newContext({
+  // A capture run draws each picture in a fresh browser: a browser shared by earlier pages rasterised some edges 1 level apart.
+  const own = CAPTURING ? await chromium.launch({ args: CAPTURE_ARGS }) : null;
+  const context = await (own ?? browser).newContext({
     viewport: options.viewport ?? VIEWPORTS.desktop,
     reducedMotion: options.reducedMotion ? "reduce" : "no-preference",
     hasTouch: options.mobile === true,
     isMobile: options.mobile === true,
   });
   const page = await context.newPage();
+  // A capture run stops the infinite animations before the load, so two runs give the same bytes (owner item E).
+  if (CAPTURING) await page.addInitScript(CAPTURE_FREEZE);
   if (fixture.state !== null) {
     await page.addInitScript(
       ({ sessionKey, historyKey, session, history }) => {
@@ -116,7 +125,7 @@ export async function openScene(browser: Browser, fixture: Fixture, options: Ope
         .map((a) => a.finished),
     ),
   );
-  return { page, close: () => context.close() };
+  return { page, close: async () => { await context.close(); await own?.close(); } };
 }
 
 export interface SceneReading {
@@ -142,7 +151,6 @@ const PROPERTY_NAMES = [
   "--stub",
   "--light-radius",
   "--dawn",
-  "--cooling",
   "--flicker-lean",
   "--flicker-height",
   "--flicker-glow",

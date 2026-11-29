@@ -15,6 +15,7 @@ import {
   KEEP_CLEAR_WINDOW_UNITS,
   LANDSCAPE_COLUMN_GUARD,
   LANDSCAPE_WINDOW_GUARD,
+  DOOR_GUARD,
   DOOR_RECT,
   M,
   PAD_COLUMN,
@@ -75,7 +76,7 @@ describe("the guard on the scene's numbers (D11)", () => {
     expect(LANDSCAPE_COLUMN_GUARD.x + LANDSCAPE_COLUMN_GUARD.w).toBeGreaterThan(hx + hr);
     expect(LANDSCAPE_WINDOW_GUARD.x).toBeLessThan(LANDSCAPE_WINDOW.x);
     expect(LANDSCAPE_WINDOW_GUARD.x + LANDSCAPE_WINDOW_GUARD.w).toBeGreaterThan(LANDSCAPE_WINDOW.x + LANDSCAPE_WINDOW.width);
-    expect(LANDSCAPE_WINDOW_GUARD.y + LANDSCAPE_WINDOW_GUARD.h).toBeLessThan(LANDSCAPE_COLUMN_GUARD.y);
+    expect(LANDSCAPE_WINDOW_GUARD.x + LANDSCAPE_WINDOW_GUARD.w).toBeLessThan(LANDSCAPE_COLUMN_GUARD.x);
   });
 
   it("states the pads and targets the requirements name", () => {
@@ -106,13 +107,17 @@ describe("360 x 640 (compact, top-row), design 6.5", () => {
   });
   it("keeps the column and the window pane where the table says", () => {
     expectRect(p.keepClear.column, [96, 176, 168, 384], "column");
-    expectRect(p.keepClear.windowPane, [144, 50, 72, 126], "window");
+    expectRect(p.keepClear.windowPane, [136.8, 50, 87, 126], "window");
   });
   it("puts the setup controls in the top rows", () => {
     expectRect(p.setup.chooser, [8, 4, 344, 44], "chooser");
     [8, 96, 184, 272].forEach((x, i) => expectRect(p.setup.cells[i] as Rect, [x, 4, 80, 44], `cell ${i}`));
-    expectRect(p.setup.intent, [8, 56, 128, 44], "intent");
+    expectRect(p.setup.intent, [8, 56, 120.8, 44], "intent");
     expectRect(p.setup.light, [236, 56, 116, 52], "light");
+  });
+  it("keeps the intent field at 120.8 px and Light 12.2 px from the wider window (room-furniture R2.2, R2.3)", () => {
+    expect(p.setup.intent.w).toBeCloseTo(120.8, 6);
+    expect(p.setup.light.x - (p.keepClear.windowPane.x + p.keepClear.windowPane.w)).toBeCloseTo(12.2, 6);
   });
   it("puts the time, the status and the buttons in the zone", () => {
     expect(p.timeSize).toBe(36);
@@ -129,7 +134,7 @@ describe("360 x 640 (compact, top-row), design 6.5", () => {
   it("places the overlays", () => {
     expectRect(p.snuffDialog, [8, 8, 344, 178], "snuff dialog");
     expect(p.snuffDialog.y + p.snuffDialog.h + M).toBeCloseTo(194, 9); // 8 px above the halo's highest point
-    expectRect(p.settingsPanel, [8, 0, 344, 280], "settings panel");
+    expectRect(p.settingsPanel, [8, 8, 344, 280], "settings panel");
     expect(p.setup.lengthError).toBeNull();
   });
 });
@@ -143,7 +148,7 @@ describe("1280 x 800 (wide, column), design 6.5", () => {
   });
   it("keeps the column and the window pane where the table says", () => {
     expectRect(p.keepClear.column, [539.2, 128, 201.6, 592], "column");
-    expectRect(p.keepClear.windowPane, [481.6, 14.4, 103.2, 109.6], "window");
+    expectRect(p.keepClear.windowPane, [336.8, 30.4, 201.6, 229.6], "window");
   });
   it("puts the setup controls in the column beside the stage", () => {
     expectRect(p.setup.chooser, [904, 96, 352, 44], "chooser");
@@ -169,28 +174,28 @@ describe("1280 x 800 (wide, column), design 6.5", () => {
 });
 
 describe("the other sizes of design 6.5", () => {
-  it("375 x 667: compact top-row, a 359 px chooser row and a 134 px intent field", () => {
+  it("375 x 667: compact top-row, a 359 px chooser row and a 126.5 px intent field", () => {
     const p = placeControls(375, 667);
     expect([p.mode, p.variant]).toEqual(["compact", "top-row"]);
     expectRect(p.setup.chooser, [8, 4, 359, 44], "chooser");
-    expect(p.setup.intent.w).toBeCloseTo(134, 6);
+    expect(p.setup.intent.w).toBeCloseTo(126.5, 6);
     expect(p.zone.h).toBeCloseTo(83.5, 6);
   });
-  it("768 x 1024: compact top-row with the window top at 51.2, a 752 px chooser and a 307 px intent field", () => {
+  it("768 x 1024: compact top-row with the window top at 51.2, a 752 px chooser and a 294 px intent field", () => {
     const p = placeControls(768, 1024);
     expect([p.mode, p.variant]).toEqual(["compact", "top-row"]);
     expect(p.keepClear.windowPane.y).toBeCloseTo(51.2, 6);
     expect(p.setup.chooser.w).toBeCloseTo(752, 6);
-    expect(p.setup.intent.w).toBeCloseTo(306.56, 6);
+    expect(p.setup.intent.w).toBeCloseTo(294.272, 6);
     expect(p.zone.h).toBeCloseTo(102.4, 6);
   });
-  it("480 x 800: compact left-region, a 2 x 2 chooser grid and a 176 px intent field", () => {
+  it("480 x 800: compact left-region, a 2 x 2 chooser grid and a 166.4 px intent field", () => {
     const p = placeControls(480, 800);
     expect([p.mode, p.variant]).toEqual(["compact", "left-region"]);
     expect(p.keepClear.windowPane.y).toBeCloseTo(40, 6);
     expectRect(p.setup.chooser, [8, 4, 116, 96], "chooser");
     [[8, 4], [70, 4], [8, 56], [70, 56]].forEach(([x, y], i) => expectRect(p.setup.cells[i] as Rect, [x as number, y as number, 54, 44], `cell ${i}`));
-    expectRect(p.setup.intent, [8, 108, 176, 44], "intent");
+    expectRect(p.setup.intent, [8, 108, 166.4, 44], "intent");
     expectRect(p.setup.light, [356, 108, 116, 52], "light");
   });
   it("1920 x 1080: wide, a 360 px column and Settings at x 1329 (room-art R9 widths)", () => {
@@ -243,20 +248,83 @@ describe("the order lists and the pure function", () => {
 
 describe("the Door (ghosts-and-graveyard CR5)", () => {
   it("has the design's rectangle in room units", () => {
-    expect(DOOR_RECT).toEqual({ x: 20, y: 805, w: 80, h: 85 });
+    expect(DOOR_RECT).toEqual({ x: 20, y: 644, w: 120, h: 240 });
+  });
+  it("has an explicit ghost guard 10 above the Door's top, 10 each side and 10 below its foot (room-furniture R3.2)", () => {
+    expect(DOOR_GUARD).toEqual({ x: 10, y: 634, w: 140, h: 260 });
+    expect(DOOR_RECT.y - DOOR_GUARD.y).toBe(10);
+    expect(DOOR_RECT.x - DOOR_GUARD.x).toBe(10);
+    expect(DOOR_GUARD.x + DOOR_GUARD.w - (DOOR_RECT.x + DOOR_RECT.w)).toBe(10);
+    expect(DOOR_GUARD.y + DOOR_GUARD.h).toBe(DOOR_RECT.y + DOOR_RECT.h + 10);
   });
   it("is placed in pixels with the stage scale at 360 x 640", () => {
     const p = placeControls(360, 640);
-    expectRect(p.keepClear.door, [12, 20 + 805 * 0.6, 48, 51], "door");
+    expectRect(p.keepClear.door, [12, 20 + 644 * 0.6, 72, 144], "door");
+  });
+  it("keeps 8 CSS px from every control at the compact reference viewports (R9.6, R13.5)", () => {
+    const gapOf = (a: Rect, b: Rect) => Math.max(a.x - b.x - b.w, b.x - a.x - a.w, a.y - b.y - b.h, b.y - a.y - a.h);
+    for (const [w, h] of [[360, 640], [375, 667], [768, 1024], [1470, 1390]] as const) {
+      const p = placeControls(w, h);
+      expect(p.mode).toBe("compact");
+      for (const running of [false, true]) for (const c of visibleControls(p, running)) {
+        expect(gapOf(c.rect, p.keepClear.door), `${w}x${h} ${c.name}`).toBeGreaterThanOrEqual(8);
+      }
+    }
+  });
+  it("keeps at least 8 CSS px to Pause or Resume, Let it go dark and Settings at the five reference viewports (room-furniture R1.6)", () => {
+    const sepOf = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
+    for (const [w, h] of [[360, 640], [1470, 1390], [1280, 800], [1920, 1080], [3840, 2160]] as const) {
+      const p = placeControls(w, h);
+      for (const running of [false, true]) for (const c of visibleControls(p, running)) {
+        if (c.name !== "pause" && c.name !== "snuff" && c.name !== "settings") continue;
+        expect(sepOf(c.rect, p.keepClear.door), `${w}x${h} ${c.name}`).toBeGreaterThanOrEqual(8);
+      }
+    }
   });
   it("keeps clear of the candle column, window pane and floor band", () => {
     const p = placeControls(1280, 800);
     const door = p.keepClear.door;
     expect(door.x + door.w).toBeLessThanOrEqual(p.keepClear.column.x);
-    expect(door.x + door.w).toBeLessThanOrEqual(p.keepClear.windowPane.x);
+    // The landscape window guard now reaches the left edge, so the Door clears it by lying below it.
+    expect(door.y).toBeGreaterThanOrEqual(p.keepClear.windowPane.y + p.keepClear.windowPane.h);
     expect(door.y + door.h).toBeLessThanOrEqual(p.floorY);
   });
 });
+describe("the Door's lift on short compact viewports (night-and-graveyard R9.2, R9.6)", () => {
+  const sep = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
+  const lifted = (p: ReturnType<typeof placeControls>): Rect => ({ ...p.keepClear.door, y: p.keepClear.door.y - p.doorLift * p.stage.scale });
+  it("is zero at the five reference viewports", () => {
+    for (const [w, h] of [[360, 640], [1470, 1390], [1280, 800], [1920, 1080], [3840, 2160]] as const) expect(placeControls(w, h).doorLift, `${w}x${h}`).toBe(0);
+  });
+  it("restores exactly 8 px to the Pause button and no more, never above 4 px (5.56 units) over 320..450 x 540..600", () => {
+    let most = 0;
+    for (let w = 320; w <= 450; w++) for (let h = 540; h <= 600; h++) {
+      const p = placeControls(w, h);
+      const pause = p.zoneControls.pause;
+      const gap = sep(lifted(p), pause);
+      expect(gap, `${w}x${h}`).toBeGreaterThanOrEqual(8 - 1e-9);
+      if (p.doorLift > 0) expect(gap, `${w}x${h} exact`).toBeLessThanOrEqual(8 + 1e-9);
+      const px = p.doorLift * p.stage.scale;
+      most = Math.max(most, px);
+      expect(p.doorLift, `${w}x${h} guard`).toBeLessThanOrEqual(11);
+    }
+    // The Door's foot is 16 units higher (owner correction after deployment, 2026-11-27): no lift is needed over this range.
+    expect(most).toBe(0);
+  });
+  it("needs no lift at 360 x 540: the gap to the Pause button is already at least 8 px", () => {
+    const p = placeControls(360, 540);
+    expect(p.doorLift).toBe(0);
+    expect(sep(p.keepClear.door, p.zoneControls.pause)).toBeGreaterThanOrEqual(8);
+  });
+  it("still lifts by exactly the shortfall where the Door is too close (a very short wide window: 912 x 320, about 8.9 px)", () => {
+    const p = placeControls(912, 320);
+    const px = p.doorLift * p.stage.scale;
+    expect(px).toBeGreaterThan(8);
+    expect(px).toBeLessThan(9);
+    expect(sep(lifted(p), p.zoneControls.pause)).toBeCloseTo(8, 6);
+  });
+});
+
 it("room-art: the wide button rectangles and status lines (R9)",()=>{
  const p=placeControls(1280,800);
  expect(p.zoneControls.pause).toEqual({x:374,y:738,w:98,h:44});

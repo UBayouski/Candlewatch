@@ -12,11 +12,13 @@ export const GHOST_LIMIT = 12;
 export const OVERFLOW_MARK = { x: 524, y: 872, fontSize: 24 } as const;
 
 export const PORTRAIT_ANCHORS = [
-  [179, 230], [424, 212], [117, 384], [548, 307], [54, 274], [478, 421],
-  [58, 490], [535, 527], [122, 599], [486, 638], [73, 730], [551, 753],
+  [149, 199], [437, 211], [49, 305], [477, 317], [49, 199], [537, 211],
+  [49, 411], [477, 423], [49, 517], [477, 529], [477, 635], [477, 741],
 ] as const;
 
+// Re-solved on 2026-11-28 (room-furniture task 13.4, owner correction R3.9) for the larger landscape book shelf, the moved stub shelf and the
+// larger web, at 1280 x 800, 1920 x 1080 and 3840 x 2160. Slot 9 sits between the stub shelf and the web, and slot 7 under the window.
 export const LANDSCAPE_ANCHORS = [
-  [315, 80], [545, 186], [60, 306], [650, 560], [-412, 667], [502, 369],
-  [97, 507], [808, 599], [-77, 820], [575, 750], [-245, 700], [982, 781],
+  [506, 364], [502, 678], [-84, 726], [668, 534], [844, 562], [740, 802],
+  [-250, 658], [98, 426], [1006, 610], [430, 80], [-414, 752], [1002, 818],
 ] as const;

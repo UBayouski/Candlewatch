@@ -58,6 +58,11 @@ export interface Placement {
   readonly settingsPanel: Rect;
   /** Keep-clear rectangles in CSS pixels: the candle column, the window pane, the Door and the 12 ghost cells. */
   readonly keepClear: { readonly column: Rect; readonly windowPane: Rect; readonly door: Rect };
+  /**
+   * How far the Door is lifted off the floor line, in room units (night-and-graveyard R9.2, R9.6): zero unless its foot on the floor line
+   * would leave less than `DOOR_CLEARANCE` CSS px to a zone control; then exactly the amount that restores `DOOR_CLEARANCE`.
+   */
+  readonly doorLift: number;
 }
 
 /** Touch target, gap between controls, margin to the viewport edge, pad around the keep-clear column and the window pane (px). */
@@ -78,13 +83,66 @@ export const HALO_TOP_UNITS = 290;
 /** Room units, copied from the scene and guarded by layout.test.ts: the candle, flame, halo and idle pool over every wax height. */
 export const KEEP_CLEAR_COLUMN_UNITS: Rect = { x: 160, y: 260, w: 280, h: 640 };
 /** The window pane (blur not counted). */
-export const KEEP_CLEAR_WINDOW_UNITS: Rect = { x: 240, y: 50, w: 120, h: 210 };
-/** The landscape window includes clearance for the transformed frame and blur. */
-export const LANDSCAPE_WINDOW_GUARD: Rect = { x: 102, y: 18, w: 129, h: 137 };
+export const KEEP_CLEAR_WINDOW_UNITS: Rect = { x: 228, y: 50, w: 145, h: 210 };
+/** The compact window's ghost guard for the frame { 228, 50, 145, 210 } (room-furniture D2, option A'). */
+export const WINDOW_GUARD: Rect = { x: 223, y: 44, w: 155, h: 222 };
+/**
+ * The landscape window includes clearance for the transformed frame { -75, 44, 243, 275 } and blur. Owner decision 2026-11-27: width
+ * 252, so it ends at x 173, before LANDSCAPE_COLUMN_GUARD.x (174), and still covers the frame, which ends at x 168.
+ */
+export const LANDSCAPE_WINDOW_GUARD: Rect = { x: -79, y: 38, w: 252, h: 287 };
 export const LANDSCAPE_COLUMN_GUARD: Rect = { x: 174, y: 160, w: 252, h: 740 };
 
-/** The Door of the graveyard view (x 20..100, y 805..890), in room units. Written here, not imported: src/ui/ does not import src/graveyard. */
-export const DOOR_RECT: Rect = { x: 20, y: 805, w: 80, h: 85 };
+/**
+ * The Door (x 20..140, y 644..884), in room units; its foot stands on the top of the floor strip (room-furniture D1, R1.1). Written
+ * here, not imported: src/ui/ does not import src/graveyard.
+ */
+export const DOOR_RECT: Rect = { x: 20, y: 644, w: 120, h: 240 };
+/**
+ * The Door's ghost guard, explicit and not derived from the Door: x 10..150, y 634..894 (140 by 260), that is 10 units outside each
+ * side, 10 above the top and 10 below the foot (room-furniture R3.2).
+ */
+export const DOOR_GUARD: Rect = { x: 10, y: 634, w: 140, h: 260 };
+
+/** The least distance (CSS px) between the Door and any visible control (R9.6). */
+export const DOOR_CLEARANCE = 8;
+
+/**
+ * The lift of the Door, in CSS px, that keeps `DOOR_CLEARANCE` between its foot (a rectangle standing above `controls`) and each
+ * control: zero where the clearance already holds, otherwise exactly the shortfall (a control beside the Door, `dx` away, needs only
+ * the vertical part of the clearance, sqrt(clearance^2 - dx^2)).
+ */
+export function doorLiftPx(door: Rect, controls: readonly Rect[]): number {
+  let lift = 0;
+  for (const c of controls) {
+    const dx = Math.max(0, c.x - (door.x + door.w), door.x - (c.x + c.w));
+    if (dx >= DOOR_CLEARANCE) continue;
+    const need = Math.sqrt(DOOR_CLEARANCE * DOOR_CLEARANCE - dx * dx);
+    const gap = c.y - (door.y + door.h);
+    lift = Math.max(lift, need - gap);
+  }
+  return lift;
+}
+
+/** The stub shelf, landscape and compact (room-furniture D3). Its ghost guards are below. */
+export const ROOM_SHELF_LANDSCAPE: Rect = { x: 200, y: 60, w: 150, h: 63 };
+export const ROOM_SHELF_COMPACT: Rect = { x: 10, y: 574, w: 150, h: 54 };
+
+/**
+ * Ghost guards for the room furniture (room-furniture "Ghost placement"), each covering its shape as drawn with a margin.
+ * The compact web guard and spider-strip guard meet at y 340 and together cover the thread and the spider at rest from the web's
+ * spoke down to the strip's end. Owner correction, 2026-11-28 (R3.9, R4.9, R5.10, R5.12): the landscape guards follow the landscape
+ * drawings: the stub shelf {200, 60, 150, 63}, the book shelf {444, 496, 108, 81} (right of the candle since task 14.4) and the web (hub (620, 16), radius 105, x 515 to 620, so it ends at
+ * about y 124); the landscape strip guard starts at y 90, 9 below the spider's rest top (y 81), and overlaps the web guard down to y 128.
+ */
+export const STUB_SHELF_COMPACT_GUARD: Rect = { x: 7, y: 571, w: 156, h: 60 };
+export const STUB_SHELF_LANDSCAPE_GUARD: Rect = { x: 197, y: 57, w: 156, h: 69 };
+export const BOOK_SHELF_COMPACT_GUARD: Rect = { x: 101, y: 281, w: 61, h: 70 };
+export const BOOK_SHELF_LANDSCAPE_GUARD: Rect = { x: 441, y: 493, w: 114, h: 87 };
+export const COBWEB_COMPACT_GUARD: Rect = { x: 530, y: 266, w: 70, h: 74 };
+export const COBWEB_LANDSCAPE_GUARD: Rect = { x: 510, y: 0, w: 114, h: 128 };
+export const SPIDER_STRIP_COMPACT_GUARD: Rect = { x: 550, y: 340, w: 48, h: 192 };
+export const SPIDER_STRIP_LANDSCAPE_GUARD: Rect = { x: 570, y: 90, w: 48, h: 192 };
 
 /** Frozen room-art Prototype geometry, retained for its snapshot test. */
 export const GHOST_CELLS: readonly Rect[] = [10, 500].flatMap((x) => [0, 1, 2, 3, 4, 5].map((row) => ({ x, y: 215 + 95 * row, w: 90, h: 95 })));
@@ -209,9 +267,11 @@ export function placeControls(vw: number, vh: number): Placement {
     }
     // Anchored to the top and no taller than the space above the halo's highest point (design 6.6).
     snuffDialog = rect(M, M, width - 2 * M, Math.max(0, Y(HALO_TOP_UNITS) - 2 * M));
-    // From the top edge, so the chooser row underneath is wholly covered (no sliver above the panel).
-    settingsPanel = rect(M, 0, width - 2 * M, Math.min(280, height));
+    settingsPanel = { ...snuffDialog, h: Math.min(280, Math.max(0, height - 2 * M)) };
   }
+
+  const resume = wide ? rect(textArea.x - ZONE_WIDTHS.anchor - ZONE_WIDTHS.resume, by, ZONE_WIDTHS.resume, T) : pause;
+  const doorLift = doorLiftPx(toPx(DOOR_RECT), [pause, resume, snuff, settings]) / s;
 
   return {
     mode: wide ? "wide" : "compact",
@@ -226,10 +286,11 @@ export function placeControls(vw: number, vh: number): Placement {
     statusRunning,
     statusResting,
     setup: { chooser, lengthError, cells, intent, light },
-    zoneControls: { pause, resume: wide ? rect(textArea.x-ZONE_WIDTHS.anchor-ZONE_WIDTHS.resume,by,ZONE_WIDTHS.resume,T) : pause, snuff, settings, labelled: wide },
+    zoneControls: { pause, resume, snuff, settings, labelled: wide },
     snuffDialog,
     settingsPanel,
     keepClear: { column, windowPane: windowPx, door: toPx(DOOR_RECT) },
+    doorLift,
   };
 }
 

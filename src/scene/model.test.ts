@@ -46,7 +46,7 @@ describe("flame mode (R5)", () => {
   it("gives the fixed look of each mode", () => {
     expect(sceneModel(lit(), T0)).toMatchObject({ flameHeight: 1, flameBlue: 0, flameRagged: 0, flameGlow: 1, smoke: 0 });
     expect(sceneModel(lit(), withLeft(30_000))).toMatchObject({ flameHeight: 0.6, flameBlue: 0, flameRagged: 1, flameGlow: 0.55 });
-    expect(sceneModel(paused(), T0 + 11 * MIN)).toMatchObject({ flameHeight: 0.35, flameBlue: 1, flameRagged: 0, flameGlow: 0.35 });
+    expect(sceneModel(paused(), T0 + 11 * MIN)).toMatchObject({ flameHeight: 0.35, flameBlue: 1, flameRagged: 0, flameGlow: 0.75 });
     expect(sceneModel(INITIAL_STATE, T0)).toMatchObject({ flameHeight: 0, smoke: 0 });
     expect(sceneModel(snuffed(), T0 + 8 * MIN)).toMatchObject({ flameHeight: 0, smoke: 1 });
   });
@@ -90,7 +90,6 @@ describe("idle, burned-out and snuffed values", () => {
       lightRadius: 0.2,
       dawn: 0,
       stub: 0,
-      cooling: false,
     });
   });
 
@@ -164,25 +163,12 @@ describe("candle height (R3.7)", () => {
   });
 });
 
-describe("cooling (R8.5)", () => {
+describe("the break no longer shows in the scene model (R11A.3)", () => {
   const end = T0 + 25 * MIN;
 
-  it("is true at the end instant and 299 999 ms after, false at breakEndsAt and later", () => {
-    expect(sceneModel(burnedOut(), end).cooling).toBe(true);
-    expect(sceneModel(burnedOut(), end + BREAK_MS - 1).cooling).toBe(true);
-    expect(sceneModel(burnedOut(), end + BREAK_MS).cooling).toBe(false);
-    expect(sceneModel(burnedOut(), end + BREAK_MS + 1).cooling).toBe(false);
-  });
-
-  it("changes nothing else, and is false outside burned-out", () => {
-    const inBreak = sceneModel(burnedOut(), end + 1000);
-    const after = sceneModel(burnedOut(), end + BREAK_MS + 1000);
-    const { cooling: a, ...restIn } = inBreak;
-    const { cooling: b, ...restAfter } = after;
-    expect([a, b]).toEqual([true, false]);
-    expect(restIn).toEqual(restAfter);
-    expect(sceneModel(lit(), T0).cooling).toBe(false);
-    expect(sceneModel(snuffed(), T0 + 8 * MIN).cooling).toBe(false);
+  it("a burned-out state inside the break and after it give the same model", () => {
+    expect(sceneModel(burnedOut(), end + 1000)).toEqual(sceneModel(burnedOut(), end + BREAK_MS + 1000));
+    expect("cooling" in sceneModel(burnedOut(), end)).toBe(false);
   });
 });
 
@@ -203,8 +189,11 @@ describe("reduced motion (R9)", () => {
       for (const field of MOTION_FIELDS) {
         expect(still[field], `${name}.${field}`).toBe(typeof still[field] === "boolean" ? false : 0);
       }
-      const strip = (m: SceneModel) => Object.fromEntries(Object.entries(m).filter(([k]) => !(MOTION_FIELDS as readonly string[]).includes(k)));
+      // The spider's level is information, not motion: reduced motion only makes its steps coarser (1/8 against 1/170), so it is compared
+      // by distance (at most half a coarse step and half a fine one) and left out of the equality (room-furniture R6.5).
+      const strip = (m: SceneModel) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== "spiderLevel" && !(MOTION_FIELDS as readonly string[]).includes(k)));
       expect(strip(still), name).toEqual(strip(normal));
+      expect(Math.abs(still.spiderLevel - normal.spiderLevel), name).toBeLessThanOrEqual(1 / 16 + 1 / 340 + 1e-12);
     }
   });
 
@@ -239,7 +228,6 @@ describe("options and odd input", () => {
     for (const now of [NaN, Infinity, -Infinity]) {
       const m = sceneModel(lit(), now);
       expect(m.waxHeight).toBe(0);
-      expect(m.cooling).toBe(false);
       for (const [field, [lo, hi]] of Object.entries(RANGES)) {
         const v = m[field as keyof SceneModel] as number;
         expect(Number.isFinite(v), `${field} at ${now}`).toBe(true);

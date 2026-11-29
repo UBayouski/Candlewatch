@@ -4,7 +4,7 @@ import { planView } from "./plan";
 import { fixedOffsetDay } from "./test-kit";
 import { DEFAULT_LIMITS, visibleHistory } from "./visible";
 import { COUNT_LINE_Y, stoneFace, stoneRect, stubRect } from "./geometry";
-import { DOORWAY, GROUND_RECT, HAZE, HORIZON_Y, PLACE_CLIP_Y, SKY_RECT, groundMarks, shelfBoard, stoneMound, stoneShadow, stoneOutline, textRects } from "./place";
+import { DOORWAY, GROUND_RECT, HAZE, HORIZON_Y, PLACE_CLIP_Y, SKY_RECT, groundMarks, moundTopAt, shelfBoard, stoneMound, stoneShadow, stoneOutline, textRects } from "./place";
 
 it("pins D9 and derives boards without changing Item rectangles",()=>{
  expect(HORIZON_Y).toBe(224);expect(HAZE).toBe(60);expect(PLACE_CLIP_Y).toBe(900);expect(DOORWAY).toEqual({cx:60,cy:847.5,r:760,sx:1.7});
@@ -21,7 +21,11 @@ it("retains three crown profiles and a foot set into the soil",()=> {
     expect(profile[0]?.[1]).toBe(face.rect.h);
     expect(profile.at(-1)?.[1]).toBe(face.rect.h - 4);
   }
-  expect(stoneShadow(face.rect)[0]?.[1]).toBe(face.rect.y+face.rect.h);
+  // Round 7: the shadow lies on the mound right of the stone, below the mound's top edge, never between the stone and the mound.
+  for (const [x, y] of stoneShadow(face.rect)) {
+    expect(x).toBeGreaterThan(face.rect.x + face.rect.w);
+    expect(y).toBeGreaterThanOrEqual(moundTopAt(face.rect, 1, x) + 1 - 1e-9);
+  }
 });
 it("ports the text exclusion boxes and both seeded mark sets",()=>{
  const avoid=textRects([505,589,673]),a=groundMarks(7741,avoid);
@@ -39,6 +43,8 @@ it("Q50: the fixed 11-snuffed-entry counterexample leaves the mound clear of the
  const plan=planView(visibleHistory(history,{...DEFAULT_LIMITS,dayKeyOf:fixedOffsetDay(0)}));
  expect(plan.stones).toHaveLength(10);expect(plan.stonesCount).not.toBeNull();
  const bottoms=plan.stones.map(stone=>Math.max(...stoneMound(stone.face.rect).map(point=>point[1])));
- expect(COUNT_LINE_Y.stones-Math.max(...bottoms)).toBeGreaterThanOrEqual(5);
+ // night-and-graveyard D1: the Count_Line goes below the two rows of ten stones (plan.lines), never above y 429.
+ expect(plan.lines.stonesCount).toBeGreaterThanOrEqual(COUNT_LINE_Y.stones);
+ expect(plan.lines.stonesCount-Math.max(...bottoms)).toBeGreaterThanOrEqual(5);
  for(const stone of plan.stones)expect(Math.max(...stoneMound(stone.face.rect).map(point=>point[1]))).toBe(stone.face.rect.y+stone.face.rect.h+9);
 });

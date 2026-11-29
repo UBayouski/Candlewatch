@@ -2,15 +2,17 @@
 import { expect, test } from "@playwright/test";
 import { graveyardFixture, largeHistory, openGraveyardApp, openView, scrolls } from "./graveyard-fixtures";
 import { VIEWPORTS_ART, patch, rgbAt, ratio } from "./room-art-fixtures";
+import { compositionFor, stoneScale } from "../src/graveyard/geometry";
 
-test("Q66: the Place art is hidden in forced colours", async ({ browser }) => {
+test("Q66: the Place art is hidden in forced colours, except the lighthouse whose lamp carries state (night-and-graveyard R12.6)", async ({ browser }) => {
   const app = await openGraveyardApp(browser, { fixture: graveyardFixture("idle-large", "idle", largeHistory), viewport: VIEWPORTS_ART[0] });
   try {
     await openView(app.page);
     await app.page.emulateMedia({ forcedColors: "active" });
-    const display = await app.page.locator("#graveyard svg.place").evaluate((el) => getComputedStyle(el).display);
-    console.log("Q66 forced Place display", display);
-    expect(display).toBe("none");
+    const shown = await app.page.locator("#graveyard svg.place > g > *").evaluateAll((els) => els.filter((el) => getComputedStyle(el).display !== "none").map((el) => el.getAttribute("class")));
+    console.log("Q66 forced Place shows", shown);
+    expect(shown).toEqual(["p-tower"]);
+    expect(await app.page.locator("#graveyard svg.p-front").evaluate((el) => getComputedStyle(el).display)).toBe("none");
   } finally { await app.close(); }
 });
 
@@ -149,6 +151,8 @@ test("E7: Stone edges contrast with their drawn ground", async ({ browser }) => 
   try {
     const page = app.page;
     await openView(page);
+    // The focused stone's card is hidden: at k 1.5 (owner correction 2, round 4) it would cover a front-row stone's edge.
+    await page.keyboard.press("Escape");
     const stones = await page.locator("#graveyard button.item.stone").evaluateAll((nodes) => nodes.map((el) => {
       const r = el.getBoundingClientRect();
       const style = getComputedStyle(el, "::before");
@@ -196,7 +200,9 @@ for (const viewport of [VIEWPORTS_ART[0], VIEWPORTS_ART[3], VIEWPORTS_ART[4]]) {
         const target = el.getBoundingClientRect(), art = getComputedStyle(el, "::before");
         const read = (v: string) => Number.parseFloat(v);
         const x = target.x + read(art.left), y = target.y + read(art.top);
-        const w = read(art.width), h = read(art.height);
+        // The visible face: the drawing's box less its buried body (owner correction B, round 5), which the mound covers.
+        const u = read(getComputedStyle(el.closest("#graveyard") as Element).getPropertyValue("--u"));
+        const w = read(art.width), h = read(art.height) - read(getComputedStyle(el).getPropertyValue("--stone-b") || "0") * u;
         const lines = [...el.querySelectorAll("span")].map(line => {
           const box = line.getBoundingClientRect();
           return box.x > x && box.right < x + w && box.y > y && box.bottom <= y + h + .1 &&
@@ -209,7 +215,7 @@ for (const viewport of [VIEWPORTS_ART[0], VIEWPORTS_ART[3], VIEWPORTS_ART[4]]) {
         const letters = [...range.getClientRects()];
         const inscriptionBox = inscription.getBoundingClientRect();
         range.setEnd(inscription.firstChild!, inscription.textContent!.split(" ")[0]!.length);
-        const intent = { text: inscription.textContent, date: el.querySelector(".stone-date")?.textContent,
+        const intent = { text: inscription.textContent, date: el.querySelector(".stone-date")?.textContent, room2: el.hasAttribute("data-wrap-intent"),
           fits: letters.every(line => line.width <= inscriptionBox.width + .01 &&
             line.top + line.height / 2 < inscriptionBox.bottom),
           firstWordIntact: range.getClientRects().length === 1,
@@ -223,11 +229,13 @@ for (const viewport of [VIEWPORTS_ART[0], VIEWPORTS_ART[3], VIEWPORTS_ART[4]]) {
       expect(stones).toHaveLength(10);
       expect(new Set(stones.map(({ shape }) => shape)).size).toBeGreaterThanOrEqual(8);
       expect(new Set(stones.map(({ face }) => face.h)).size).toBeGreaterThanOrEqual(6);
-      expect(stones[0]!.target.x).toBeGreaterThan(stones[5]!.target.x);
+      // night-and-graveyard D1: ten stones in two rows, the back row (ids 0 to 4) higher on the hill; k = 1 on compact and 1.5 on
+      // landscape (owner correction 2, round 4).
+      const k = stoneScale(10, compositionFor(viewport.width, viewport.height));
       expect(stones[0]!.target.y).toBeLessThan(stones[5]!.target.y);
       for (const { target, face, lines, corner, intent, tiledTexture } of stones) {
-        expect(target.w).toBeCloseTo(100 * scale, 1);
-        expect(target.h).toBeCloseTo(74 * scale, 1);
+        expect(target.w).toBeCloseTo(100 * k * scale, 1);
+        expect(target.h).toBeCloseTo(74 * k * scale, 1);
         expect(face.x).toBeGreaterThanOrEqual(target.x);
         expect(face.y).toBeGreaterThanOrEqual(target.y);
         expect(face.x + face.w).toBeLessThanOrEqual(target.x + target.w + .1);
@@ -241,25 +249,28 @@ for (const viewport of [VIEWPORTS_ART[0], VIEWPORTS_ART[3], VIEWPORTS_ART[4]]) {
         }
       }
       const long = stones.find(({ intent }) => intent.text?.startsWith("Finish the quarterly"));
-      expect(long!.intent.fits).toBe(false);
-      const unnamed = stones.find(({ intent }) => intent.date === "5 Nov");
-      if (viewport.name !== "phone") {
-        expect(unnamed!.intent).toMatchObject({ text: "Unnamed watch", fits: true, wraps: true });
-        for (const { intent } of stones.filter(({ intent }) => intent.text === "Unnamed watch")) {
-          expect(intent).toMatchObject({ fits: true, firstWordIntact: true });
-        }
+      // R1.5 (owner review, round 4): the view writes only what two lines hold, ending in an ellipsis, so no third line is laid out.
+      expect(long!.intent.text?.endsWith("…")).toBe(true);
+      expect(long!.intent.fits).toBe(true);
+      // R1.4 and R1.5 as amended: the intent wraps exactly where the face has room for two lines, and there it keeps its first word.
+      for (const { intent } of stones) {
+        expect(intent.wraps, intent.text ?? "").toBe(intent.room2);
+        if (intent.wraps && intent.text === "Unnamed watch") expect(intent).toMatchObject({ fits: true, firstWordIntact: true });
       }
       const wax = await page.locator(".stub-wax").first().boundingBox();
       expect(wax?.width).toBeCloseTo((viewport.name === "phone" ? 28 : 40) * scale, 1);
       expect(wax?.height).toBeCloseTo((viewport.name === "phone" ? 30 : 42) * scale, 1);
       const tower = page.locator(".p-tower");
-      await expect(tower.locator("path").first()).toHaveAttribute("d", "M681 224 L688 102 H712 L719 224 Z");
-      expect(await tower.evaluate(node => node.previousElementSibling?.getAttribute("class"))).toBe("p-hill-mid");
-      expect(await tower.evaluate(node => node.nextElementSibling?.getAttribute("class"))).toBe("p-hill-near");
-      if (viewport.name === "wide") {
-        const box = await tower.boundingBox();
-        expect(box!.x + box!.width).toBeLessThan(viewport.width);
-      }
+      // night-and-graveyard R3.1: the tower moved to x 521 to 559, inside the visible field at every reference viewport; the lamp's
+      // glow and the beam follow it, before the near hill.
+      await expect(tower.locator("path").first()).toHaveAttribute("d", "M521 224 L528 102 H552 L559 224 Z");
+      // Owner correction after deployment, 2026-11-26: the lamp's glow now stands behind the tower (between the middle hill and the tower).
+      expect(await tower.evaluate(node => node.previousElementSibling?.getAttribute("class"))).toBe("p-lamp-glow");
+      expect(await tower.evaluate(node => node.previousElementSibling?.previousElementSibling?.getAttribute("class"))).toBe("p-hill-mid");
+      expect(await tower.evaluate(node => node.nextElementSibling?.getAttribute("class"))).toBe("p-beam-clip");
+      const box = await tower.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
     } finally { await app.close(); }
   });
 }

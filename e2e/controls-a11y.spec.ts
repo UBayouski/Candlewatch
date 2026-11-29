@@ -194,6 +194,15 @@ test.describe("E4: focus", () => {
       const below = rect.y + rect.h + 12 < viewportHeight;
       const at = (offset: number): number => (below ? rect.y + rect.h + offset : rect.y - offset);
       // Three pixel rows each, so the patches do not touch: the gap is rows 0 to 3 outside the element, the ring rows 3 to 6.
+      // Owner correction, 2026-11-28 (room-furniture R1.12): the Door's line is its own border on the drawn Door's edge, open at the foot,
+      // so it is read on the left jamb at mid-height: the line just inside the box edge, the wall just outside it.
+      if (label.endsWith(" door")) {
+        const y = rect.y + rect.h * 0.6;
+        const line = await colourAt(page, rect.x + 1.5, y);
+        const wall = await colourAt(page, rect.x - 3, y);
+        expect(contrast(line, wall), `${label}: line against the wall`).toBeGreaterThanOrEqual(3);
+        return;
+      }
       const gap = await colourAt(page, cx, at(1));
       const band = await colourAt(page, cx, at(4));
       expect(contrast(band, gap), `${label}: ring against the gap`).toBeGreaterThanOrEqual(3);
@@ -271,7 +280,7 @@ test.describe("E6: the accessibility tree and the live log", () => {
     '    - radio "25 minutes" [checked]',
     '    - radio "50 minutes"',
     '    - textbox "Custom length in minutes":',
-    "      - /placeholder: __ min",
+    "      - /placeholder: __",
     '  - textbox "What is this candle for? (optional)"',
     "  - text: Only the first 80 characters are kept.",
   ];
@@ -349,7 +358,7 @@ test.describe("E6: the accessibility tree and the live log", () => {
         '    - radio "25 minutes" [checked]',
         '    - radio "50 minutes"',
         '    - textbox "Custom length in minutes":',
-        "      - /placeholder: __ min",
+        "      - /placeholder: __",
         '  - button "Close"',
       ],
     ],

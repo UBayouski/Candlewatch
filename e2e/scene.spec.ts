@@ -16,21 +16,20 @@ type Row = {
   drips: number;
   light: number;
   dawn: number;
-  cooling: number;
   smoke: number;
   stub: number;
 };
 
 /** design 11.3: what each fixture must show. */
 const ROWS: Row[] = [
-  { fixture: FIXTURES.idle, flame: "unlit", phase: "idle", wax: 1, drips: 0, light: 0.2, dawn: 0, cooling: 0, smoke: 0, stub: 0 },
-  { fixture: FIXTURES.litStart, flame: "steady", phase: "lit", wax: 1, drips: 0, light: 1, dawn: 0, cooling: 0, smoke: 0, stub: 0 },
-  { fixture: FIXTURES.litHalf, flame: "steady", phase: "lit", wax: 0.5, drips: 2, light: 0.6, dawn: 0, cooling: 0, smoke: 0, stub: 0 },
-  { fixture: FIXTURES.litLastMinute, flame: "guttering", phase: "lit", wax: 0.02, drips: 3, light: 0.216, dawn: 0, cooling: 0, smoke: 0, stub: 0 },
-  { fixture: FIXTURES.paused, flame: "paused", phase: "paused", wax: 0.6, drips: 1, light: 0.68, dawn: 0, cooling: 0, smoke: 0, stub: 0 },
-  { fixture: FIXTURES.burnedOut, flame: "smoke", phase: "burned-out", wax: 0, drips: 0, light: 0, dawn: 1, cooling: 1, smoke: 1, stub: 1 },
-  { fixture: FIXTURES.burnedOutAfterBreak, flame: "smoke", phase: "burned-out", wax: 0, drips: 0, light: 0, dawn: 1, cooling: 0, smoke: 1, stub: 1 },
-  { fixture: FIXTURES.snuffed, flame: "smoke", phase: "snuffed", wax: 0, drips: 0, light: 0, dawn: 0, cooling: 0, smoke: 1, stub: 1 },
+  { fixture: FIXTURES.idle, flame: "unlit", phase: "idle", wax: 1, drips: 0, light: 0.2, dawn: 0, smoke: 0, stub: 0 },
+  { fixture: FIXTURES.litStart, flame: "steady", phase: "lit", wax: 1, drips: 0, light: 1, dawn: 0, smoke: 0, stub: 0 },
+  { fixture: FIXTURES.litHalf, flame: "steady", phase: "lit", wax: 0.5, drips: 2, light: 0.6, dawn: 0, smoke: 0, stub: 0 },
+  { fixture: FIXTURES.litLastMinute, flame: "guttering", phase: "lit", wax: 0.02, drips: 3, light: 0.216, dawn: 0, smoke: 0, stub: 0 },
+  { fixture: FIXTURES.paused, flame: "paused", phase: "paused", wax: 0.6, drips: 1, light: 0.68, dawn: 0, smoke: 0, stub: 0 },
+  { fixture: FIXTURES.burnedOut, flame: "smoke", phase: "burned-out", wax: 0, drips: 0, light: 0, dawn: 1, smoke: 1, stub: 1 },
+  { fixture: FIXTURES.burnedOutAfterBreak, flame: "smoke", phase: "burned-out", wax: 0, drips: 0, light: 0, dawn: 1, smoke: 1, stub: 1 },
+  { fixture: FIXTURES.snuffed, flame: "smoke", phase: "snuffed", wax: 0, drips: 0, light: 0, dawn: 0, smoke: 1, stub: 1 },
 ];
 
 test.describe("each state sets the custom properties and attributes it should", () => {
@@ -51,7 +50,6 @@ test.describe("each state sets the custom properties and attributes it should", 
         expect(r.props["--drips"]).toBe(row.drips);
         expect(r.props["--light-radius"]).toBeCloseTo(row.light, 4);
         expect(r.props["--dawn"]).toBe(row.dawn);
-        expect(r.props["--cooling"]).toBe(row.cooling);
         expect(r.props["--smoke"]).toBe(row.smoke);
         expect(r.props["--stub"]).toBe(row.stub);
       } finally {
@@ -70,7 +68,6 @@ test.describe("the stored session is settled by the reload, as it would be on a 
       expect(r.flame).toBe("smoke");
       expect(r.props["--dawn"]).toBe(1);
       expect(r.props["--stub"]).toBe(1);
-      expect(r.props["--cooling"]).toBe(0); // the break ended 10 minutes ago
     } finally {
       await scene.close();
     }
@@ -201,8 +198,7 @@ test.describe("the time-text zone stays clear of flame, halo and light pool (F5)
         // The interface draws the time text and the status line in this zone (controls-and-access R15.2): hide it, so the test
         // keeps checking the scene's own pixels.
         await scene.page.addStyleTag({ content: "#ui { visibility: hidden; }" });
-        const dawn = ["burned-out", "burned-out-after-break", "lit-past-completion"].includes(fixture.name);
-        const colour = await paletteColour(scene.page, dawn ? "--zone-bg-brightest" : "--zone-bg-darkest");
+        const colour = await paletteColour(scene.page, "--zone-bg-darkest");
         const area = await boxOf(scene.page, ".zone-text-area");
         expect(area.width).toBeGreaterThan(100);
         expect(area.height).toBeGreaterThan(40);
@@ -218,8 +214,7 @@ test.describe("the time-text zone stays clear of flame, halo and light pool (F5)
     test(`${title}, with the interface shown`, async ({ browser }) => {
       const scene = await openScene(browser, fixture, { viewport: VIEWPORTS[size], reducedMotion });
       try {
-        const dawn = ["burned-out", "burned-out-after-break", "lit-past-completion"].includes(fixture.name);
-        const zone = await paletteColour(scene.page, dawn ? "--zone-bg-brightest" : "--zone-bg-darkest");
+        const zone = await paletteColour(scene.page, "--zone-bg-darkest");
         const own = await scene.page.evaluate(() => {
           const style = getComputedStyle(document.querySelector("#ui") as Element);
           return ["--ui-text", "--ui-text-subtle", "--ui-error", "--ui-bg", "--ui-bg-selected", "--ui-border"].map((name) => style.getPropertyValue(name).trim());
@@ -273,52 +268,29 @@ async function offPalette(page: import("@playwright/test").Page, box: Box, palet
 const near = (a: [number, number, number], b: [number, number, number], tolerance: number): boolean =>
   a.every((v, i) => Math.abs(v - (b[i] ?? 0)) <= tolerance);
 
-test.describe("the ember reads as a warm glow on the stub's rim (review, task 23)", () => {
-  for (const [title, size] of [["desktop", "desktop"], ["phone", "phone"]] as const) {
-    test(`burned-out inside the break at ${title}`, async ({ browser }) => {
-      const scene = await openScene(browser, FIXTURES.burnedOut, { viewport: VIEWPORTS[size] });
+test.describe("the ember (night-and-graveyard R11A.3, R11A.4): small, on the wick tip, and absent after a reload", () => {
+  const cases = [["desktop", "desktop", false], ["phone", "phone", false], ["desktop, reduced motion", "desktop", true]] as const;
+  for (const [title, size, reducedMotion] of cases) {
+    test(`burned-out reloaded inside the break at ${title}: no ember, no orange at the wick tip`, async ({ browser }) => {
+      const scene = await openScene(browser, FIXTURES.burnedOut, { viewport: VIEWPORTS[size], reducedMotion });
       try {
         const ember = await boxOf(scene.page, ".ember");
-        const stub = await boxOf(scene.page, ".stub");
-        // Big enough to see: close to half the stub's width (30 units against 64).
-        expect(ember.width / stub.width).toBeGreaterThan(0.44);
-        // Beside the wick (the smoke wisp is drawn over its centre) the stub's rim is warm orange, not ivory wax.
-        const [r, g, b] = await colourAt(scene.page, ember.x + ember.width / 2 - ember.width * 0.2, ember.y + ember.height / 2 + 2);
-        expect(r).toBeGreaterThan(235);
-        expect(g).toBeGreaterThan(100);
-        expect(g).toBeLessThan(175);
-        expect(b).toBeLessThan(110);
-        // And it sits on the stub: its centre is within the stub's box, near the rim.
-        expect(ember.y + ember.height / 2).toBeGreaterThanOrEqual(stub.y - 2);
-        expect(ember.y + ember.height / 2).toBeLessThanOrEqual(stub.y + stub.height / 2);
+        const wick = await boxOf(scene.page, ".wick");
+        // At most three wick widths across, centred on the wick, its centre on the wick's tip.
+        expect(ember.width).toBeLessThanOrEqual(3 * wick.width + 0.5);
+        expect(Math.abs(ember.x + ember.width / 2 - (wick.x + wick.width / 2))).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(ember.y + ember.height / 2 - wick.y)).toBeLessThanOrEqual(wick.height * 0.2);
+        // A reload never shows it (the scene did not see the phase change in this page).
+        expect(await scene.page.locator("#scene").getAttribute("data-ember")).toBe("off");
+        expect(await scene.page.locator(".ember").evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(0);
+        // Where the ember would glow, beside the wick tip, nothing is the ember's orange (#ff7a2e; the old glow read r > 235, b < 110).
+        const [r, g, b] = await colourAt(scene.page, ember.x + ember.width * 0.1, ember.y + ember.height / 2);
+        expect(r > 235 && g < 175 && b < 110, `${r} ${g} ${b}`).toBe(false);
       } finally {
         await scene.close();
       }
     });
   }
-
-  test("after the break the same spot is plain ivory wax, not a glow", async ({ browser }) => {
-    const scene = await openScene(browser, FIXTURES.burnedOutAfterBreak);
-    try {
-      const ember = await boxOf(scene.page, ".ember");
-      const [, , b] = await colourAt(scene.page, ember.x + ember.width / 2 - ember.width * 0.2, ember.y + ember.height / 2 + 2);
-      expect(b).toBeGreaterThan(180);
-    } finally {
-      await scene.close();
-    }
-  });
-
-  test("the glow is still there with reduced motion", async ({ browser }) => {
-    const scene = await openScene(browser, FIXTURES.burnedOut, { reducedMotion: true });
-    try {
-      const ember = await boxOf(scene.page, ".ember");
-      const [r, , b] = await colourAt(scene.page, ember.x + ember.width / 2 - ember.width * 0.2, ember.y + ember.height / 2 + 2);
-      expect(r).toBeGreaterThan(235);
-      expect(b).toBeLessThan(110);
-    } finally {
-      await scene.close();
-    }
-  });
 });
 
 test.describe("the window lights up at dawn, at the source of the light", () => {

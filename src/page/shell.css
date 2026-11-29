@@ -1,0 +1,18 @@
+/* The page shell: linked from index.html so the night wall colour and the no-script line exist before main.ts runs.
+   #05070d is --room-night (scene.css). */
+
+html,
+body {
+  margin: 0;
+  background: #05070d;
+  color-scheme: dark;
+}
+
+.noscript {
+  margin: 0;
+  padding: 24px;
+  color: #efe6cf;
+  font-family: Georgia, serif;
+  font-size: 18px;
+  text-align: center;
+}

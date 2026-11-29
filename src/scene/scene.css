@@ -30,7 +30,6 @@ body {
   --room-bg-darkest: #05070d; /* handoff (R7.7): the darkest room background */
   --room-bg-brightest: #566683; /* handoff (R7.7): the brightest room background */
   --zone-bg-darkest: #080b12; /* handoff (R7.8): the time-text zone at rest */
-  --zone-bg-brightest: #4b4358; /* handoff (R7.8): the time-text zone at dawn */
   --wall-top: #14192a;
   --wall-low: #3a2a1c;
   --wax-ivory: #efe6cf;
@@ -46,6 +45,7 @@ body {
   --ember: #ff7a2e;
   --window-moon: #1a2540; /* the window at rest, top: faint moonlight (constant) */
   --window-night: #0d1424; /* the window at rest, bottom (constant) */
+  --moon-disc: #dfe6f2; /* the window moon: 14.7:1 against --window-night, 12.1:1 against --window-moon (D6, condition C) */
   --room-dawn-pane: #7d6041;
   --room-dawn-pane-top: #655750;
   --room-dawn-warmth: #855b3d;
@@ -61,7 +61,8 @@ body {
   --stub: 0;
   --light-radius: 0.2;
   --dawn: 0;
-  --cooling: 0;
+  --moon-x: 250;
+  --moon-y: 210;
   --flicker-lean: 0;
   --flicker-height: 0;
   --flicker-glow: 0;
@@ -87,6 +88,8 @@ body {
 .st-dawn-pane-sill { stop-color: var(--room-dawn-pane); }
 .st-window-moon { stop-color: var(--window-moon); }
 .st-window-night { stop-color: var(--window-night); }
+.st-moon-in { stop-color: var(--moon-disc); stop-opacity: 0.22; }
+.st-moon-out { stop-color: var(--moon-disc); stop-opacity: 0; }
 .st-wax-shade { stop-color: var(--wax-shade); }
 .st-wax-ivory { stop-color: var(--wax-ivory); }
 .st-flame-core { stop-color: var(--flame-core); }
@@ -116,10 +119,10 @@ body {
 .window-dawn { fill: url(#cw-dawn-pane); opacity: var(--dawn); }
 .dawn-field {
   transform-origin: 0 0;
-  transform: translate(300px, 900px) scale(155, 765);
+  transform: translate(300.5px, 900px) scale(155, 765);
 }
 .candle-scene[data-landscape] .dawn-field {
-  transform: matrix(210, 0, 140, 825, 305, 900);
+  transform: matrix(210, 0, 260, 825, 306.5, 900);
 }
 .dawn-light { opacity: calc(var(--wl-k) * 0.92); }
 .dawn-tint { opacity: calc(var(--wl-k) * 0.77); }
@@ -153,16 +156,33 @@ body {
 .melt { fill: var(--wax-ivory); opacity: 0.85; }
 .wick { fill: var(--wick); }
 
+.st-drip-edge { stop-color: color-mix(in srgb, var(--wax-shade) 80%, #a08963); }
+.drips { clip-path: url(#cw-drip-clip); }
+.candle-scene[data-landscape] .drips { clip-path: url(#cw-drip-clip-landscape); }
+/* Keep the clipping arcs aligned with the dish as the head moves. */
+:is(#cw-drip-clip, #cw-drip-clip-landscape) path {
+  transform: translateY(calc(-1 * var(--head-offset)));
+}
+/* Each drip's limit is a plain custom property that render.ts writes for both compositions (no typed attr(): Chromium-only). */
 .drip {
-  fill: var(--wax-ivory);
-  stroke: var(--wax-shade);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
+  --drip-full: clamp(0, calc(1 + sign(var(--drip-limit) - var(--head-offset))), 1);
+  fill: url(#cw-drip-wax);
   transform-box: fill-box;
   transform-origin: 50% 0%;
 }
+.drip-1 { --drip-limit: var(--drip-1-compact); }
+.drip-2 { --drip-limit: var(--drip-2-compact); }
+.drip-3 { --drip-limit: var(--drip-3-compact); }
+.candle-scene[data-landscape] .drip-1 { --drip-limit: var(--drip-1-landscape); }
+.candle-scene[data-landscape] .drip-2 { --drip-limit: var(--drip-2-landscape); }
+.candle-scene[data-landscape] .drip-3 { --drip-limit: var(--drip-3-landscape); }
+.drip-full { opacity: var(--drip-full); }
+.drip-run { opacity: calc(1 - var(--drip-full)); }
 .drip-1 { transform: scaleY(clamp(0, calc(var(--drips) - 0), 1)); }
-.drip-2 { transform: scaleY(clamp(0, calc(var(--drips) - 1), 1)); }
+.drip-2 {
+  fill: url(#cw-drip-wax-right);
+  transform: scaleY(clamp(0, calc(var(--drips) - 1), 1));
+}
 .drip-3 { transform: scaleY(clamp(0, calc(var(--drips) - 2), 1)); }
 
 /* --- the flame --- */
@@ -195,12 +215,18 @@ body {
   stroke-linecap: round;
   opacity: var(--smoke);
 }
-.ember { opacity: var(--cooling); }
+.ember { opacity: 0; }
+/* The ember (R11A.3, R11A.4): shown only for the first 10 s after a burn-out seen in this page; render.ts sets data-ember, which is
+   never on in the first paint. Without motion (data-ease false, or the reduced-motion block below) it stays at opacity 0. */
+.candle-scene[data-settled="true"][data-ease="true"][data-ember="on"] .ember { animation: ember-fade 10s linear forwards; }
+@keyframes ember-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 
 /* --- the zone: the reserved time-text band below the floor line --- */
 /* The shadow is short so that the table and the Holder above the floor line stay lit. */
-.zone-rest { fill: var(--zone-bg-darkest); filter: drop-shadow(0 -2px 3px color-mix(in srgb, var(--zone-bg-darkest) calc((1 - var(--dawn)) * 100%), transparent)); }
-.zone-dawn { fill: var(--zone-bg-brightest); opacity: var(--dawn); filter: drop-shadow(0 -2px 3px var(--zone-bg-brightest)); }
+.zone-rest { fill: var(--zone-bg-darkest); filter: drop-shadow(0 -2px 3px var(--zone-bg-darkest)); }
 
 /* --- easing and motion, only after the first paint (design 6.5) --- */
 .candle-scene[data-settled="true"][data-animate-drips="true"] .drip {
@@ -209,12 +235,9 @@ body {
 .candle-scene[data-settled="true"][data-ease="true"] .flame-shape {
   transition: transform 500ms ease;
 }
-.candle-scene[data-settled="true"][data-ease="true"] .ember {
-  transition: opacity 800ms ease;
-}
 .candle-scene[data-settled="true"][data-ease="true"] .stars,
-.candle-scene[data-settled="true"][data-ease="true"] .window-dawn,
-.candle-scene[data-settled="true"][data-ease="true"] .zone-dawn {
+.candle-scene[data-settled="true"][data-ease="true"] .moon-glass,
+.candle-scene[data-settled="true"][data-ease="true"] .window-dawn {
   transition: opacity 3s ease;
 }
 .candle-scene[data-settled="true"][data-animate-smoke="true"] .smoke-wisp {
@@ -236,10 +259,16 @@ body {
   --set-dish: #3a3d45; --set-dish-rim: #5f636d; --set-dish-in: #07090e;
   --set-frame: #3c4660; --set-frame-hi: #566683; --set-sill: #4f5b78; --set-sill-hi: #566683;
   --set-plank-a: #7a5a38; --set-plank-b: #4a3724; --set-plank-joint: #140e09; --set-grain: #33261a;
-  --set-surround: #3b4358; --set-recess: #0c0906; --set-threshold: #52607c;
+  --set-surround: #566683; --set-recess: #0c0906; --set-threshold: #52607c;
   --set-iron: #2c313f; --set-iron-hi: #4a5268; --set-rivet: #566683;
+  /* The book spines (owner correction, 2026-11-28, R5.11 and R5.13): five muted, old colours (oxblood, bottle green, dull navy, ochre, worn
+     brown), each inside the room stops' luminance range, far below the flame in brightness and saturation. Lit like the rest of the setting. */
+  --set-spine-red: #7c2d33; --set-spine-green: #3a6e3e; --set-spine-blue: #4a60ac; --set-spine-ochre: #6e5420; --set-spine-brown: #5f4129;
+  --spider-body: #000000; /* the spider's body and legs: 3.04:1 against the darkest stone token --set-stone-2 (room-furniture D4) */
   --sky-star: #dfe8ff;
   --set-warm-tint: #7d5a34; /* the pool's warm tint (F16, adopted) */
+  --stub-wick: #3a2e22; /* the room shelf's wick; the stubs' wax is the candle's own gradient (owner correction 2) */
+  --shelf-count: 0; /* Today's stubs, written by render.ts */
   /* The same ambient light at night and dawn, with a dimmer snuffed room. */
   --wl-night: 0.5;
   --wl-snuffed: 0.09;
@@ -284,20 +313,87 @@ body {
 .f-wood { fill: var(--set-frame); } .f-hi { stroke: var(--set-frame-hi); stroke-width: 1.4; fill: none; }
 .f-sill { fill: var(--set-sill); } .f-sill-hi { stroke: var(--set-sill-hi); stroke-width: 1.4; fill: none; }
 .w-surround { fill: var(--set-surround); } .w-plank-a { fill: var(--set-plank-a); } .w-plank-b { fill: var(--set-plank-b); }
-.w-joint { stroke: var(--set-plank-joint); stroke-width: 1.8; fill: none; } .w-fibre { stroke: var(--set-grain); stroke-width: 1.1; fill: none; stroke-opacity: 0.85; }
+.w-joint { stroke: var(--set-plank-joint); stroke-width: 2.4; fill: none; } .w-plank-hi { stroke: var(--set-table-edge); stroke-width: 1.2; fill: none; stroke-opacity: 0.7; } .w-fibre { stroke: var(--set-grain); stroke-width: 1.1; fill: none; stroke-opacity: 0.85; }
 .w-iron { fill: var(--set-iron); } .w-pin { fill: var(--set-iron-hi); } .w-rivet { fill: var(--set-rivet); }
+/* The arch surround is wall stone: its mortar is the wall's joint colour. The bar and its brackets show "a session runs": dark iron with a lighter
+   iron edge, in the setting group, so the night layer lights them as it lights the planks. Drawn only while the phase is lit or paused. */
+.w-mortar { stroke: var(--set-joint); stroke-width: 1.4; fill: none; }
+.w-bar { fill: var(--set-dish-in); stroke: var(--set-rivet); stroke-width: 1.2; } .w-brackets { fill: var(--set-iron); stroke: var(--set-rivet); stroke-width: 1.2; }
+.w-bar-hi { stroke: var(--set-iron-hi); stroke-width: 2; fill: none; } /* the bar's 2-unit lit top edge */
+.w-bar, .w-brackets, .w-bar-hi { display: none; }
+.candle-scene[data-phase="lit"] .w-bar, .candle-scene[data-phase="lit"] .w-brackets, .candle-scene[data-phase="lit"] .w-bar-hi,
+.candle-scene[data-phase="paused"] .w-bar, .candle-scene[data-phase="paused"] .w-brackets, .candle-scene[data-phase="paused"] .w-bar-hi { display: inline; }
+.door-wood { transform: translateY(calc(var(--door-lift, 0) * -1px)); } /* the same lift as the Door button (R9.2, R9.6); the Door never has a rule that eases */
 .w-recess { stroke: var(--set-recess); stroke-width: 3.4; fill: none; stroke-opacity: 0.8; }
 .w-threshold { fill: var(--set-threshold); } .w-threshold-hi { stroke: var(--set-sill-hi); stroke-width: 1; fill: none; }
+/* The stub shelf (room-furniture D3, R4): still setting, in the setting group, so the night layer dims it and the window's light lights it at
+   every level. No glow and no flame. The wax and the wick are clipped to the count (at most 4) in the element's own user space; a stub shows
+   no state of its own but the count. In the landscape composition the whole shelf moves by (190, -514), to {200, 60} (owner correction,
+   2026-11-28, R4.9: 36 units from the window frame), and the board reads as a board: the front edge is scaled to 12 high about its top
+   (y 616) and the brackets and the shadow to 1.5 times as tall about their top (y 622), moved down 6 under the thicker front edge. */
+.sh-top { fill: var(--set-table-edge); } .sh-front { fill: var(--set-table-front); } .sh-iron { fill: var(--set-iron); }
+.sh-shadow { fill: var(--set-recess); fill-opacity: 0.4; } /* a soft cast shadow on the wall under the board */
+/* The stubs are the candle's own wax: each path fills with `cw-wax-grad` (--wax-ivory and --wax-shade), set in room.ts. */
+.sh-wick { stroke: var(--stub-wick); stroke-width: 2; stroke-linecap: round; fill: none; }
+/* The clip's right edge is 13 + 34n in room units (view-box is 0 to 600): after stub n - 1 (ends 8 + 34n) and before stub n (starts 18 + 34n). */
+.sh-wax, .sh-wick { clip-path: inset(0 calc(587px - min(var(--shelf-count), 4) * 34px) 0 0) view-box; }
+.candle-scene[data-landscape] :is(.sh-top, .sh-wax, .sh-wick) { transform: translate(190px, -514px); }
+.candle-scene[data-landscape] .sh-front { transform: translate(190px, -514px) translate(0, 616px) scaleY(2) translate(0, -616px); }
+.candle-scene[data-landscape] :is(.sh-shadow, .sh-iron) { transform: translate(190px, -508px) translate(0, 622px) scaleY(1.5) translate(0, -622px); }
+/* Owner correction, 2026-11-28 (R4.9): the landscape brackets are wood-brown like the board, so they show against the blue wall at 1x. */
+.candle-scene[data-landscape] .sh-iron { fill: var(--set-plank-a); }
+/* The book shelf and the cobweb (room-furniture D3, R5): still setting in the setting group, so the night layer dims them and the candle's or the
+   window's light lights them. Setting tokens only (no wax colour, no flame or ghost colour, no state), no animation, no transition, no rule
+   that reads the phase. Compact: the group `bookshelf` (four upright books and one lying flat). Landscape (owner correction, 2026-11-28): the group
+   `bookshelf-wide` (five upright books and one lying flat on a board with brackets, drawn in landscape room units, right of the candle) replaces
+   it, and the web is scaled 1.5 times about its hub, which moves to (620, 16), so every point lies inside the viewport. */
+.bs-top { fill: var(--set-table-edge); } .bs-front { fill: var(--set-table-front); } .bs-iron { fill: var(--set-iron); }
+/* Owner correction, 2026-11-28 (R5.11, R5.13): the spines are five muted, old colours, named setting tokens (oxblood, bottle green, dull navy,
+   ochre, worn brown), lit like the rest of the setting. The class number is the token's place in SPINES plus one. */
+.bk-1, .bkw-1 { fill: var(--set-spine-red); } .bk-2, .bkw-2 { fill: var(--set-spine-green); } .bk-3, .bkw-3 { fill: var(--set-spine-blue); }
+.bk-4, .bkw-4 { fill: var(--set-spine-ochre); } .bk-5, .bkw-5 { fill: var(--set-spine-brown); }
+.bk-band { fill: var(--set-spine-ochre); }
+.bkw-band { fill: var(--set-spine-ochre); } .bkw-band-dark { fill: var(--set-plank-b); }
+.web-spokes, .web-rings { stroke: var(--set-joint); stroke-width: 0.6; fill: none; }
+.bookshelf-wide { display: none; }
+.candle-scene[data-landscape] .bookshelf-wide { display: inline; }
+.candle-scene[data-landscape] .bookshelf { display: none; }
+/* The compact book shelf gives way on compact viewports where 12 ghosts do not fit with its guard (room-furniture R3.8, owner decision 2026-11-27). */
+.candle-scene[data-bookshelf="off"] .bookshelf { display: none; }
+.candle-scene[data-landscape] .cobweb { transform: translate(620px, 16px) scale(1.5) translate(-600px, -266px); }
+/* The spider and its thread (room-furniture D4, R6): the spider shows the share of the pause allowance used, so it is state, not setting. The
+   thread stays in the setting group (after the web), lit like the web it hangs from; the spider is drawn above the night layer (owner decision
+   2026-11-27): under it the paused room dimmed the body and any rim about by half, and a 2-unit pale rim measured 2.62:1 against the wall at the
+   web. Its body colour is --spider-body, not a --set- token, with a 2-unit rim in the existing --sky-star (no new colour): the rim carries the 3:1
+   against the wall beside it (e2e/furniture-spider.spec.ts measures it from browser pixels).
+   --spider-level (0 to 1, written by render.ts, quantised by the model) lowers the spider 170 units; the thread keeps its top at the web (transform
+   origin at its top end) and lengthens by the same 170 units (65 rest length), so its bottom end follows the spider. The landscape move up of 266
+   is on each outer rig, because the inner parts carry the level. One 1 s transition, only once the first paint is done; the reduced-motion block
+   at the end removes it. */
+/* Owner correction, 2026-11-28 (R6.8, task 14.1): no ring round the body. The whole silhouette (body and eight legs) is black with a pale edge about
+   1 unit wide that follows it: the body's 2-unit stroke is painted under its black fill (1 unit shows), and the legs have a 3-unit pale copy (.spider-edge)
+   under the 1-unit black legs. The edge is the existing --sky-star at 0.8 opacity, the dimmest step that keeps 3:1 against the wall in the lit and the
+   paused room at 360 x 640 (3.37:1 measured; 0.65 gave 2.90). e2e/furniture-spider.spec.ts measures it from browser pixels. */
+.spider-body { fill: var(--spider-body); stroke: var(--sky-star); stroke-width: 2; paint-order: stroke; stroke-opacity: 0.8; }
+.spider-edge { stroke: var(--sky-star); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; fill: none; stroke-opacity: 0.8; }
+/* Owner correction, 2026-11-28 (R6.11): with the flame out and no pause (idle, burned-out, snuffed) the edge is the only bright thing on the dark wall;
+   the same token at 0.45 opacity is as dim as still keeps 3:1 there (3.58:1 measured at 360 x 640). Lit and paused keep 0.8. */
+.candle-scene:is([data-phase="idle"], [data-phase="burned-out"], [data-phase="snuffed"]) :is(.spider-body, .spider-edge) { stroke-opacity: 0.45; }
+.spider-legs { stroke: var(--spider-body); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.thread { stroke: var(--set-joint); stroke-width: 0.8; fill: none; transform-origin: 574px 266px; transform: scaleY(calc(1 + var(--spider-level, 0) * 170 / 65)); }
+.spider { transform: translateY(calc(var(--spider-level, 0) * 170px)); }
+.candle-scene[data-settled="true"] .spider, .candle-scene[data-settled="true"] .thread { transition: transform 1s ease; }
+.candle-scene[data-landscape] .spider-rig, .candle-scene[data-landscape] .thread-rig { transform: translate(20px, -250px); }
 .warm-tint { fill: var(--set-warm-tint); fill-opacity: 0.42; }
 .pool-tint { transform: translate(300px, calc(400px + var(--head-offset))) scale(var(--light-radius)); }
 
-/* Remap the frame, its glass mask and the sky from (240,50)–(360,260) to (105,24)–(225,149). */
-.candle-scene[data-landscape] :is(.frame, .window, .stars) {
+/* Remap the frame, its glass mask and the sky from {228, 50, 145, 210} to {-75, 44, 243, 275} (room-furniture D2); the earlier remap was (240,50)â€“(360,260) to (10,44)â€“(162,216), 152 x 172 (night-and-graveyard D6). */
+.candle-scene[data-landscape] :is(.frame, .window, .stars, .moon-glass) {
   transform-origin: 0 0;
-  transform: translate(-135px, 24px) scaleY(calc(125 / 210)) translateY(-50px);
+  transform: translate(-75px, 44px) scale(calc(243 / 145), calc(275 / 210)) translate(-228px, -50px);
 }
 .candle-scene[data-landscape] .f-wood {
-  fill: color-mix(in srgb, var(--set-frame) 72%, var(--set-sill));
+  fill: color-mix(in srgb, var(--set-frame) 62%, var(--set-sill));
 }
 
 /* The deeper landscape base keeps a narrow lip and a recessed pewter rim. */
@@ -315,31 +411,51 @@ body {
 .candle-scene[data-landscape] .t-under { transform: translateY(-10px); }
 .candle-scene[data-landscape] .t-face {
   y: 882.5px;
-  height: 15.5px;
+  height: 17.4px;
   fill: color-mix(in srgb, var(--set-table-face), var(--set-table-front) 10%);
 }
 .candle-scene[data-landscape] .h-body { display: none; }
-.candle-scene[data-landscape] .h-shadow { display: inline; fill: var(--set-dish-in); opacity: 0.65; }
-.candle-scene[data-landscape] .h-rim { cy: 872px; rx: 71px; ry: 8px; }
-.candle-scene[data-landscape] .h-in { cy: 872.4px; rx: 60px; ry: 4.7px; }
+/* The landscape contact shadow under the dish, in the recess's dark token: the near rim reads against it below and the recess above
+   (R7.9). The compact dish stands on the floor line, so the time band lies directly below its near rim. */
+.candle-scene[data-landscape] .h-shadow { display: inline; fill: var(--set-dish-in); opacity: 0.9; cy: 888.4px; rx: 75px; ry: 1.4px; }
+.candle-scene[data-landscape] .h-rim { cy: 862px; rx: 71px; ry: 6px; }
+/* The recess: an ellipse wider than the wax, seen behind the candle above the near rim (R7.5). */
+.candle-scene[data-landscape] .h-in { cy: 862.4px; rx: 60px; ry: 4px; }
 .candle-scene[data-landscape] .h-lip {
-  d: path("M233 872 A67 6.6 0 0 1 367 872");
+  d: path("M233 862 A67 5 0 0 1 367 862");
   stroke: var(--set-frame-hi);
   stroke-width: 1.6;
   stroke-opacity: 1;
 }
 .candle-scene[data-landscape] .holder-foreground { display: inline; }
-.h-front { fill: color-mix(in srgb, var(--set-dish), var(--set-dish-rim) 68%); }
+.h-front { fill: var(--set-frame-hi); }
 .h-front-night { fill: var(--room-night); }
+/* The near rims over the candle's foot (R7.5, R7.6) in the brightest published setting stop; the landscape dish's rules are above. */
+.h-front-compact { fill: var(--set-frame-hi); }
+.h-front-compact-night { fill: var(--room-night); }
+.candle-scene[data-landscape] .holder-foreground-compact { display: none; }
 
 /* the glass lies above the frame, in the four panes only; the stars change only with the dawn (D6) */
 .stars circle { fill: var(--sky-star); }
 .stars { opacity: calc(1 - var(--dawn)); }
 
+/* The window moon (D6): the position is the two custom properties, in compact window units, through `transform` only.
+   .moon-glass is masked by the four panes and remapped like the glass in landscape; .moon undoes the remap's scale, so the
+   disc stays round while its centre follows the same mapping. It sets (below the sill) and fades with the dawn. */
+.moon-disc { fill: var(--moon-disc); }
+.moon-glass { opacity: calc(1 - var(--dawn)); }
+.moon { transform: translate(calc(var(--moon-x) * 1px), calc(var(--moon-y) * 1px)); }
+.candle-scene[data-settled="true"][data-ease="true"][data-phase="burned-out"] .moon { transition: transform 3s ease; }
+.candle-scene[data-landscape] .moon {
+  transform: translate(calc(var(--moon-x) * 1px), calc(var(--moon-y) * 1px)) scale(calc(145 / 243), calc(210 / 275));
+}
+
 @media (forced-colors: active) {
-  .setting, .warm-tint, .door-wood, .stars { display: none; }
+  .setting, .warm-tint, .door-wood, .stars, .spider-rig { display: none; }
+  .moon-glass { display: none; }
   .dawn-field { display: none; }
   .candle-scene[data-landscape] .holder-foreground { display: none; }
+  .holder-foreground-compact { display: none; }
   .candle-scene[data-landscape] { --foot-lift: 0px; }
 }
 

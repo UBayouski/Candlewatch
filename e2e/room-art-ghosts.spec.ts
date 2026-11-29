@@ -267,21 +267,30 @@ test.describe("room-art E6: the Door tells usable from shut", () => {
           const shut = document.querySelector("#graveyard .door-shut") as HTMLElement;
           const b = button.getBoundingClientRect(), s = shut.getBoundingClientRect();
           const before = getComputedStyle(button, "::before"), handle = getComputedStyle(button, "::after"), bar = getComputedStyle(shut, "::after");
+          // night-and-graveyard owner correction 1: the bar is drawn in the room (iron bar and brackets in the door wood), shown while a session runs.
+          const drawn = (selector: string): string => getComputedStyle(document.querySelector(selector) as Element).display;
           return { button: { w: b.width, h: b.height }, shut: { w: s.width, h: s.height },
-            before: before.display, handle: handle.content, handleBackground: handle.backgroundColor,
-            bar: bar.content, barBackground: bar.backgroundColor };
+            beforeBackground: before.backgroundColor, handle: handle.content, handleBackground: handle.backgroundColor,
+            bar: bar.content, barBackground: bar.backgroundColor, drawnBar: drawn(".w-bar"), drawnBrackets: drawn(".w-brackets") };
         });
         console.log("E6", phase, info);
         const box = usable ? info.button : info.shut;
         expect(box.w).toBeGreaterThanOrEqual(44);
         expect(box.h).toBeGreaterThanOrEqual(44);
-        expect(info.before).toBe("none");
+        // night-and-graveyard R13.5: ::before is the Door's transparent hit-area box (it widens the target to 44 px; it draws nothing).
+        expect(info.beforeBackground).toBe("rgba(0, 0, 0, 0)");
         expect(info.handle).not.toBe("none");
-        expect(info.bar).not.toBe("none");
+        // Outside forced colours the shut box draws nothing of its own; the room's bar and brackets carry the barred state.
+        expect(info.bar).toBe("none");
+        expect(info.drawnBar !== "none").toBe(!usable);
+        expect(info.drawnBrackets !== "none").toBe(!usable);
         if (usable) {
           const png = await page.screenshot({ animations: "disabled" });
-          const at = roomToPx(viewport.width, viewport.height, 80.5, 850.5);
-          const beside = roomToPx(viewport.width, viewport.height, 70, 850.5);
+          // The handle is 18 units across, 26 in from the right and 147 below the top of the Door {20, 644, 120, 240}, border included
+          // (graveyard.css): centre (105, 800). The latch plate is centred on it (owner correction, 2026-11-28), so the wood beside it is the
+          // plank face at x 72, left of the plate.
+          const at = roomToPx(viewport.width, viewport.height, 105, 800);
+          const beside = roomToPx(viewport.width, viewport.height, 72, 800);
           const handle = patch(png, at.x, at.y), wood = patch(png, beside.x, beside.y);
           const difference = Math.max(...handle.map((v, i) => Math.abs(v - wood[i]!)));
           console.log("E6 handle/wood pixel difference", difference, handle, wood);
@@ -300,8 +309,14 @@ test.describe("room-art E6: the Door tells usable from shut", () => {
         }));
         console.log("E6 forced colours", phase, forced);
         expect(forced.wood).toBe("none");
-        expect(forced.border).not.toBe("transparent");
-        expect(forced.bar).not.toBe("transparent");
+        // Forced colours draw a system-colour border on both Doors, a CanvasText bar on the shut one and a Highlight handle on the usable one.
+        expect(forced.border).not.toBe("rgba(0, 0, 0, 0)");
+        if (!usable) expect(forced.bar).not.toBe("rgba(0, 0, 0, 0)");
+        else {
+          const handleColour = await page.evaluate(() => getComputedStyle(document.querySelector("#graveyard button.door") as Element, "::after").backgroundColor);
+          expect(handleColour).not.toBe("rgba(0, 0, 0, 0)");
+          expect(handleColour).not.toBe(forced.border);
+        }
       } finally { await app.close(); }
     });
   }

@@ -3,6 +3,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { ghostArea, planGhosts } from "../src/ghosts/place";
+import { placeControls } from "../src/ui/layout";
 import { toPage } from "./graveyard-fixtures";
 import { colourAt, paletteColour } from "./scene-fixtures";
 import { FIXTURES, desktop, expectedPlacement, fontsLoaded, intersects, judgeFigures, openApp, phone, platformFonts, press, readFigures, rectOf, settle, tablet, wide } from "./controls-fixtures";
@@ -402,7 +403,7 @@ test("the empty custom field says where to type, in a cue that fits every choose
         const room = input.getBoundingClientRect().width - parseFloat(own.borderLeftWidth) - parseFloat(own.borderRightWidth) - parseFloat(own.paddingLeft) - parseFloat(own.paddingRight);
         return { placeholder: input.placeholder, width: ctx.measureText(input.placeholder).width, room, value: input.value };
       });
-      expect(reading.placeholder).toBe("__ min");
+      expect(reading.placeholder).toBe("__");
       expect(reading.value).toBe("");
       expect(reading.width, `${name}: ${Math.round(reading.width)} px in ${Math.round(reading.room)} px`).toBeLessThanOrEqual(reading.room);
     } finally {
@@ -411,14 +412,135 @@ test("the empty custom field says where to type, in a cue that fits every choose
   }
 });
 
+/** The custom field of the chooser `prefix`: where its text starts and ends (the caret when it is focused and empty), where the
+ * unit "min" stands, and the rectangles of the three presets. The text is measured by a hidden probe in the field's own font. */
+async function readCustomField(page: Page, prefix: string) {
+  return page.evaluate((p) => {
+    const input = document.querySelector(`#${p}-custom`) as HTMLInputElement;
+    const unit = input.parentElement?.querySelector(".custom-unit");
+    if (!(unit instanceof HTMLElement)) throw new Error("no unit beside the custom field");
+    const focused = document.activeElement === input;
+    const own = getComputedStyle(input);
+    const cue = getComputedStyle(input, "::placeholder");
+    const shown = input.value !== "" ? input.value : focused ? "" : input.placeholder;
+    const style = input.value !== "" ? own : cue;
+    const probe = document.createElement("span");
+    probe.textContent = shown;
+    for (const [name, value] of [["position", "absolute"], ["visibility", "hidden"], ["white-space", "pre"], ["font-family", style.fontFamily], ["font-size", style.fontSize], ["font-weight", style.fontWeight], ["font-style", style.fontStyle], ["letter-spacing", style.letterSpacing], ["font-variant-numeric", style.fontVariantNumeric], ["font-feature-settings", style.fontFeatureSettings]] as const) probe.style.setProperty(name, value);
+    document.body.append(probe);
+    const width = shown === "" ? 0 : probe.getBoundingClientRect().width;
+    probe.remove();
+    const box = input.getBoundingClientRect();
+    const start = box.left + parseFloat(own.borderLeftWidth) + parseFloat(own.paddingLeft) - input.scrollLeft;
+    const u = unit.getBoundingClientRect();
+    const rect = (b: DOMRect) => ({ x: b.x, y: b.y, w: b.width, h: b.height });
+    return {
+      value: input.value,
+      focused,
+      start,
+      // The caret is about 1 px wide; the typed text ends where its measured width ends.
+      textRight: shown === "" ? start + 1 : start + width,
+      unitLeft: u.left,
+      unitRight: u.right,
+      unitText: unit.textContent,
+      unitShown: getComputedStyle(unit).visibility === "visible" && u.width > 0,
+      cueColour: cue.color,
+      field: rect(box),
+      presets: [...document.querySelectorAll(`#${p} .cell`)].map((el) => rect(el.getBoundingClientRect())),
+    };
+  }, prefix);
+}
+
+// Owner correction: the caret of the focused, empty custom field touched the "m" of "min". Focused and empty, the "__" is hidden and
+// the caret stands where the first digit will appear; the caret or the digits keep at least 4 px before "min"; the text and the
+// unit are centred as one group in the field; the three presets never move when the field is focused, typed in or cleared.
+test("the custom field keeps the caret and the digits clear of the unit, centred as a group, and moves no preset", async ({ browser }) => {
+  for (const [name, viewport] of [["phone", phone], ["tablet", tablet], ["desktop", desktop], ["wide", wide]] as const) {
+    const app = await openApp(browser, { fixture: FIXTURES.idle, viewport });
+    try {
+      const { page } = app;
+      await fontsLoaded(page);
+      await settle(page);
+      const steps: [string, Awaited<ReturnType<typeof readCustomField>>][] = [];
+      steps.push(["unfocused, empty", await readCustomField(page, "length")]);
+      await page.locator("#length-custom").focus();
+      await settle(page);
+      steps.push(["focused, empty", await readCustomField(page, "length")]);
+      await page.keyboard.type("2");
+      await settle(page);
+      steps.push(["typed 2", await readCustomField(page, "length")]);
+      await page.keyboard.type("5");
+      await settle(page);
+      steps.push(["typed 25", await readCustomField(page, "length")]);
+      await press(page, "Backspace");
+      await press(page, "Backspace");
+      steps.push(["cleared", await readCustomField(page, "length")]);
+      await page.keyboard.type("90");
+      await settle(page);
+      steps.push(["typed 90", await readCustomField(page, "length")]);
+
+      const first = steps[0]?.[1];
+      if (first === undefined) throw new Error("no reading");
+      // Unfocused and empty, the field still reads "__ min": the cue in the subtle colour and the unit beside it.
+      expect(first.value).toBe("");
+      expect(first.cueColour, name).toBe("rgb(207, 194, 162)");
+      for (const [step, r] of steps) {
+        const label = `${name}, ${step}`;
+        expect(r.unitText, label).toBe("min");
+        expect(r.unitShown, label).toBe(true);
+        expect(r.unitLeft - r.textRight, `${label}: ${(r.unitLeft - r.textRight).toFixed(2)} px between the text and "min"`).toBeGreaterThanOrEqual(4);
+        const centre = (r.start + r.unitRight) / 2;
+        const middle = r.field.x + r.field.w / 2;
+        expect(Math.abs(centre - middle), `${label}: the group's centre ${centre.toFixed(2)} against the field's ${middle.toFixed(2)}`).toBeLessThanOrEqual(1.5);
+        expect(r.unitRight, `${label}: "min" inside the field`).toBeLessThanOrEqual(r.field.x + r.field.w - 4);
+        expect(r.presets, `${label}: the presets stay where they were`).toEqual(first.presets);
+        expect(r.field, `${label}: the field stays where it was`).toEqual(first.field);
+      }
+      console.log("CUSTOM GAP", name, steps.map(([step, r]) => `${step} ${(r.unitLeft - r.textRight).toFixed(2)} px, off centre ${((r.start + r.unitRight) / 2 - (r.field.x + r.field.w / 2)).toFixed(2)} px`).join("; "));
+      const focusedEmpty = steps[1]?.[1];
+      expect(focusedEmpty?.focused).toBe(true);
+      expect(focusedEmpty?.cueColour, `${name}: focused and empty, the "__" is hidden`).toBe("rgba(0, 0, 0, 0)");
+      expect(steps[4]?.[1].cueColour, `${name}: cleared, the "__" stays hidden`).toBe("rgba(0, 0, 0, 0)");
+    } finally {
+      await app.close();
+    }
+  }
+});
+
+test("the default length field in Settings keeps the caret and the digits clear of the unit", async ({ browser }) => {
+  const app = await openApp(browser, { fixture: FIXTURES.idle, viewport: desktop });
+  try {
+    const { page } = app;
+    await fontsLoaded(page);
+    await page.locator("#settings-button").click();
+    await settle(page);
+    const before = await readCustomField(page, "default-length");
+    await page.locator("#default-length-custom").focus();
+    await settle(page);
+    const empty = await readCustomField(page, "default-length");
+    await page.keyboard.type("40");
+    await settle(page);
+    const typed = await readCustomField(page, "default-length");
+    for (const [step, r] of [["unfocused", before], ["focused, empty", empty], ["typed 40", typed]] as const) {
+      expect(r.unitText, step).toBe("min");
+      expect(r.unitLeft - r.textRight, `${step}: ${(r.unitLeft - r.textRight).toFixed(2)} px`).toBeGreaterThanOrEqual(4);
+      expect(Math.abs((r.start + r.unitRight) / 2 - (r.field.x + r.field.w / 2)), step).toBeLessThanOrEqual(1.5);
+      expect(r.presets, step).toEqual(before.presets);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test("the top edge of the zone band melts into the room instead of ending in a line", async ({ browser }) => {
   const app = await openApp(browser, { fixture: FIXTURES.burnedOut, viewport: desktop });
   try {
     const { page } = app;
-    const zone = await paletteColour(page, "--zone-bg-brightest");
+    const zone = await paletteColour(page, "--zone-bg-darkest");
     const floorY = 720;
     const distance = async (y: number): Promise<number> => {
-      const c = await colourAt(page, 100, y);
+      // x 260 (was 100): the landscape window moved left (room-furniture D2), so the wall at x 100 is now almost as dark as the band.
+      const c = await colourAt(page, 260, y);
       return Math.max(...c.map((v, i) => Math.abs(v - (zone[i] ?? 0))));
     };
     // Owner-approved room-art CR12: sample inside the short shadow; the directional light farther away varies across the wall.
@@ -427,43 +549,80 @@ test("the top edge of the zone band melts into the room instead of ending in a l
     expect(middle).toBeLessThan(far);
     // Measure the shadow against the same unshaded pixel. The new dawn
     // keeps the side wall dark, so its absolute difference varies with x.
-    await page.addStyleTag({ content: ".zone-dawn { filter: none !important }" });
+    await page.addStyleTag({ content: ".zone-rest { filter: none !important }" });
     const unshaded = await distance(floorY - 1);
     expect(near).toBeLessThan(unshaded * 0.45);
-    expect(room).toBeGreaterThan(8); // the room outside the shadow differs from the band; no order against far
+    // The room outside the shadow differs from the band; no order against far. R11A.1: the band at dawn is now the dark rest colour,
+    // and the dawn keeps this side wall dark, so the difference here is smaller than against the old bright band (measured 7 levels;
+    // the floor is 6, owner decision after the Batch 3 checkpoint).
+    expect(room).toBeGreaterThan(6);
   } finally {
     await app.close();
   }
 });
 
-test("the phone settings panel covers the whole chooser row underneath, with no sliver above or beside it", async ({ browser }) => {
+test("the phone settings panel sits at the confirm dialog's compact margin, hides the chooser row while open and shows it again after", async ({ browser }) => {
   for (const viewport of [phone, { width: 375, height: 667 }, { width: 480, height: 800 }, tablet]) {
     const app = await openApp(browser, { fixture: FIXTURES.idle, viewport });
     try {
       const { page } = app;
+      const before = await rectOf(page, "#length");
       await page.locator("#settings-button").click();
       await settle(page);
       const chooser = await rectOf(page, "#length");
       const panel = await rectOf(page, "#settings-dialog");
-      expect(chooser && panel).toBeTruthy();
-      if (!chooser || !panel) continue;
-      expect(panel.y).toBeLessThanOrEqual(0.5);
-      expect(panel.x).toBeLessThanOrEqual(chooser.x + 0.5);
-      expect(panel.x + panel.w).toBeGreaterThanOrEqual(chooser.x + chooser.w - 0.5);
-      expect(panel.y + panel.h).toBeGreaterThanOrEqual(chooser.y + chooser.h);
-      // Everything drawn over the chooser's box belongs to the panel.
+      expect(before && chooser && panel).toBeTruthy();
+      if (!before || !chooser || !panel) continue;
+      // The decided layout (owner, 2026-11-25): the panel keeps the "Let it go dark?" dialog's compact margin, 8 CSS px plus the
+      // safe-area insets, at the top and both sides.
+      const insets = await page.evaluate(() => {
+        const probe = document.createElement("div");
+        for (const side of ["top", "left", "right"]) probe.style.setProperty(`padding-${side}`, `env(safe-area-inset-${side}, 0px)`);
+        document.body.append(probe);
+        const cs = getComputedStyle(probe), out = { top: parseFloat(cs.paddingTop), left: parseFloat(cs.paddingLeft), right: parseFloat(cs.paddingRight) };
+        probe.remove();
+        return out;
+      });
+      const dialog = placeControls(viewport.width, viewport.height).snuffDialog;
+      const label = `${viewport.width} x ${viewport.height}`;
+      console.log(`SETTINGS ${label} panel ${JSON.stringify(panel)} chooser ${JSON.stringify(chooser)} dialog ${JSON.stringify(dialog)} insets ${JSON.stringify(insets)}`);
+      expect(dialog.x, label).toBe(8);
+      expect(Math.abs(panel.y - (dialog.y + insets.top)), `${label}: top margin`).toBeLessThanOrEqual(1);
+      expect(Math.abs(panel.x - (dialog.x + insets.left)), `${label}: left margin`).toBeLessThanOrEqual(1);
+      expect(Math.abs(viewport.width - (panel.x + panel.w) - (dialog.x + insets.right)), `${label}: right margin`).toBeLessThanOrEqual(1);
+      // Owner decision: while Settings is open on a compact layout the chooser row is hidden (ui.css), so nothing of it shows in the
+      // 8 px margin; it can take no focus either.
+      expect(await page.locator("#ui").getAttribute("data-mode"), label).toBe("compact");
+      const hidden = await page.evaluate(() => {
+        const row = document.getElementById("length") as HTMLElement, cs = getComputedStyle(row);
+        const focusable = [...row.querySelectorAll<HTMLElement>("button, input, [tabindex]")];
+        const tookFocus = focusable.some((el) => { el.focus(); return document.activeElement === el; });
+        return { visibility: cs.visibility, display: cs.display, visible: row.checkVisibility({ visibilityProperty: true }), controls: focusable.length, tookFocus };
+      });
+      expect(hidden.visibility === "hidden" || hidden.display === "none", `${label}: ${JSON.stringify(hidden)}`).toBe(true);
+      expect(hidden.visible, label).toBe(false);
+      expect(hidden.controls, label).toBeGreaterThan(0);
+      expect(hidden.tookFocus, `${label}: a hidden chooser control took the focus`).toBe(false);
+      // Every point sampled inside the panel's box belongs to the panel.
       const strangers = await page.evaluate(
         ({ x, y, w, h }) => {
           const out: string[] = [];
-          for (let px = x; px <= x + w; px += 10) for (let py = 0; py <= y + h; py += 6) {
+          for (let px = x; px <= x + w; px += 10) for (let py = y; py <= y + h; py += 6) {
             const el = document.elementFromPoint(px, py);
-            if (el && !el.closest("#settings-dialog")) out.push(`${Math.round(px)},${py}`);
+            if (!el || !el.closest("#settings-dialog")) out.push(`${Math.round(px)},${Math.round(py)}`);
           }
           return out;
         },
-        { x: chooser.x + 1, y: chooser.y, w: chooser.w - 2, h: chooser.h },
+        { x: panel.x + 1, y: panel.y + 1, w: panel.w - 2, h: panel.h - 2 },
       );
-      expect(strangers, `${viewport.width} x ${viewport.height}`).toEqual([]);
+      expect(strangers, label).toEqual([]);
+      // After Settings closes, the chooser row is visible again where it was.
+      await page.keyboard.press("Escape");
+      await settle(page);
+      expect(await page.locator("#settings-dialog").evaluate((el) => (el as HTMLDialogElement).open), label).toBe(false);
+      expect(await page.locator("#length").evaluate((el) => el.checkVisibility({ visibilityProperty: true })), `${label}: chooser visible again`).toBe(true);
+      const after = await rectOf(page, "#length");
+      expect(after, label).toEqual(before);
     } finally {
       await app.close();
     }
@@ -659,6 +818,8 @@ test("a touch-only phone keeps no hover look: the stylesheet asks for a pointer 
 });
 
 test("no text stands directly on the room: each is on a control fill or inside the zone", async ({ browser }, testInfo) => {
+  // 30 page loads (5 viewports by 6 scenarios): 19 s alone, past 30 s under full verify load.
+  test.setTimeout(90_000);
   interface Row {
     readonly where: string;
     readonly text: string;

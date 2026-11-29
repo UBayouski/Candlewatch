@@ -10,6 +10,8 @@ import { placeControls } from "../src/ui/layout";
 import type { Placement } from "../src/ui/layout";
 import { HISTORY_KEY, SESSION_KEY } from "../src/storage/storage";
 import { SETTINGS_KEY } from "../src/storage/settings";
+import { chromium } from "@playwright/test";
+import { CAPTURE_ARGS, CAPTURE_FREEZE, CAPTURING } from "./capture-freeze";
 import { fontsLoaded } from "./font-fixtures";
 import { MIN, T0, VIEWPORTS } from "./scene-fixtures";
 import type { Fixture } from "./scene-fixtures";
@@ -74,7 +76,9 @@ const LIVE_RECORDER = `
 export async function openApp(browser: Browser, options: AppOptions = {}): Promise<App> {
   const fixture = options.fixture ?? null;
   const now = options.now ?? fixture?.now ?? T0;
-  const context = await browser.newContext({
+  // A capture run draws each picture in a fresh browser: a browser shared by earlier pages rasterised some edges 1 level apart.
+  const own = CAPTURING ? await chromium.launch({ args: CAPTURE_ARGS }) : null;
+  const context = await (own ?? browser).newContext({
     viewport: options.viewport ?? desktop,
     reducedMotion: options.reducedMotion ? "reduce" : "no-preference",
     hasTouch: options.touch === true || options.mobile === true,
@@ -87,6 +91,8 @@ export async function openApp(browser: Browser, options: AppOptions = {}): Promi
     if (m.type() === "error") errors.push(`console: ${m.text()}`);
   });
   await page.addInitScript(LIVE_RECORDER);
+  // A capture run stops the infinite animations before the load, so two runs give the same bytes (owner item E).
+  if (CAPTURING) await page.addInitScript(CAPTURE_FREEZE);
   for (const script of options.initScripts ?? []) await page.addInitScript(script);
   if (fixture?.state) {
     await page.addInitScript(
@@ -118,7 +124,7 @@ export async function openApp(browser: Browser, options: AppOptions = {}): Promi
   await expect(page.locator("#scene")).toHaveAttribute("data-settled", "true");
   // The web fonts load after the page does; every picture and every measurement is taken with both families in place.
   await fontsLoaded(page);
-  return { errors, page, context, close: () => context.close() };
+  return { errors, page, context, close: async () => { await context.close(); await own?.close(); } };
 }
 
 /** Three frames: enough for the view to be applied and focus to have moved. */

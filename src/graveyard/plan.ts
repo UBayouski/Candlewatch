@@ -3,8 +3,8 @@
 import type { Indexed } from "./days";
 import { formatCarvedDate } from "./days";
 import type { NavLayout } from "./focus";
-import { dateLabelRect, moreRect, stoneFace, stoneRect, STONES_PER_ROW, stubRect } from "./geometry";
-import type { Rect, StoneFace } from "./geometry";
+import { COMPACT, COUNT_LINE_Y, EMPTY_LINE_Y, LABEL_Y, cardBounds, dateLabelRect, moreRect, shelfFrame, stoneFace, stoneLayout, stonesCountY, stoneText, stubRect } from "./geometry";
+import type { Composition, Rect, ShelfFrame, StoneFace, StoneTextLayout } from "./geometry";
 import { cardLines, daysCountLine, itemName, moreText, stoneIntent, stonesCountLine } from "./text";
 import type { VisibleHistory } from "./visible";
 
@@ -22,6 +22,8 @@ export interface PlacedStone extends PlacedItem {
   readonly date: string;
   readonly intent: string;
   readonly face: StoneFace;
+  /** Where the date and the intent go on the face, and how many intent lines (R1, D2). */
+  readonly text: StoneTextLayout;
 }
 
 export interface ShelfRowPlan {
@@ -42,32 +44,67 @@ export interface ViewPlan {
   readonly daysCount: string | null;
   /** The ids in Group order, for `tabStops` and `navigate` (R6). */
   readonly layout: NavLayout;
+  /** The stones' scale factor k (R2.1) and the shelf block's downward shift in room units (D1). */
+  readonly k: number;
+  readonly shift: number;
+  /** The y of each text line of the view, after the shift (L7, D1). */
+  readonly lines: { readonly stonesLabel: number; readonly shelfLabel: number; readonly stonesCount: number; readonly shelfCount: number; readonly stonesEmpty: number; readonly shelfEmpty: number };
+  /** The stand, the shelf's Count_Line (or empty-state line) and the return control (R2.7, R2.12, owner corrections 3 and 4). */
+  readonly frame: ShelfFrame;
+  /** The return control (R2.12) and the card's bounds (R2.11). */
+  readonly back: Rect;
+  readonly cardBounds: { readonly top: number; readonly bottom: number; readonly left: number; readonly right: number };
 }
 
 const placed = (item: Indexed, rect: Rect): PlacedItem => ({ item, id: item.id, rect, name: itemName(item), lines: cardLines(item) });
 
-/** Stone i at `stoneRect(i)`; Day_Shelf row r at `shelfRowY(r)` with stub j at `stubRect(r, j)` (L7). */
-export function planView(visible: VisibleHistory): ViewPlan {
+/** One shelf rectangle moved down by the block's shift. */
+const down = (r: Rect, d: number): Rect => ({ ...r, y: r.y + d });
+
+/**
+ * The stones by `stoneLayout` for the composition (R2.1 to R2.5, R2.15), each with its scaled face and text layout (R1, D2); the
+ * shelf block (label, rows, Count_Line, empty line) moved down by `shelfShift` (D1 as amended); the return control below it.
+ */
+export function planView(visible: VisibleHistory, comp: Composition = COMPACT): ViewPlan {
+  const stonesCount = stonesCountLine(visible.hiddenStones);
+  const { k, rects } = stoneLayout(visible.stones.map((s) => s.id), comp, stonesCount !== null);
+  const backRow = Math.ceil(visible.stones.length / 2);
   const stones = visible.stones.map((item, i): PlacedStone => {
-    const rect = stoneRect(i);
-    return { ...placed(item, rect), date: formatCarvedDate(item.dayKey), intent: stoneIntent(item.entry),
-      face: stoneFace(item.id, rect, i < STONES_PER_ROW) };
+    const rect = rects[i] ?? { x: 0, y: 0, w: 0, h: 0 };
+    const intent = stoneIntent(item.entry);
+    // From five stones the back row is the smaller, higher one (R2.5); fewer stones stand in one front-sized row.
+    const face = stoneFace(item.id, rect, visible.stones.length >= 5 && i < backRow, k, intent);
+    return { ...placed(item, rect), date: formatCarvedDate(item.dayKey), intent, face, text: stoneText(face, intent) };
   });
+  const frame = shelfFrame(visible.stones.length, comp, stonesCount !== null, visible.shelves.length), d = frame.shift;
   const rows = visible.shelves.map((shelf, r): ShelfRowPlan => {
     const text = moreText(shelf.hiddenStubs);
     return {
       dayKey: shelf.dayKey,
       label: formatCarvedDate(shelf.dayKey),
-      labelRect: dateLabelRect(r),
-      stubs: shelf.stubs.map((item, j) => placed(item, stubRect(r, j))),
-      more: text === null ? null : { text, rect: moreRect(r) },
+      labelRect: down(dateLabelRect(r), d),
+      stubs: shelf.stubs.map((item, j) => placed(item, down(stubRect(r, j), d))),
+      more: text === null ? null : { text, rect: down(moreRect(r), d) },
     };
   });
   return {
     stones,
     rows,
-    stonesCount: stonesCountLine(visible.hiddenStones),
+    stonesCount,
     daysCount: daysCountLine(visible.hiddenDays),
     layout: { graveyard: stones.map((s) => s.id), shelf: rows.map((row) => row.stubs.map((s) => s.id)) },
+    k,
+    shift: d,
+    lines: {
+      stonesLabel: LABEL_Y.stones,
+      shelfLabel: LABEL_Y.shelf + d,
+      stonesCount: stonesCount === null ? COUNT_LINE_Y.stones : stonesCountY(visible.stones.length, comp),
+      shelfCount: frame.count.y,
+      stonesEmpty: EMPTY_LINE_Y.stones,
+      shelfEmpty: frame.count.y,
+    },
+    frame,
+    back: frame.back,
+    cardBounds: cardBounds(comp),
   };
 }

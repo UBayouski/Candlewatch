@@ -4,15 +4,18 @@ export type Point = [number, number];
 export interface Block { x: number; w: number; t: number; off: number; j: number[]; ins: number[] }
 interface JointBlock { cx: number; cy: number; t: number; w: number; joint: { x: number; y: number; width: number } }
 export const TABLE = { y: 884, h: 16, topEnd: 889, lipEnd: 891.4, underY: 891.9, faceY: 892.4 };
-export const HOLDER = { x: 238, w: 124, y: 886, h: 14, rim: { cy: 890.8, rx: 62, ry: 4.8 }, inside: { cy: 891.5, rx: 50, ry: 2.6 } };
-export const PANE_FRAME = { x: 240, y: 50, w: 120, h: 210, frame: 8, vx: 276, vw: 6, hy: 110, hh: 6, sillY: 250, sillH: 10 };
-export const PANES = [{ x:248,y:58,w:28,h:52 },{ x:282,y:58,w:70,h:52 },{ x:248,y:116,w:28,h:134 },{ x:282,y:116,w:70,h:134 }];
-export const STARS: readonly Point3[] = [[262,76,.9],[296,70,.8],[322,66,1],[340,92,.85],[310,100,.8],[292,140,.9],[330,152,1],[318,190,.8],[340,218,.9]];
+export const HOLDER = { x: 238, w: 124, y: 886, h: 14, rim: { cy: 888.5, rx: 62, ry: 2.5 }, inside: { cy: 888.9, rx: 54, ry: 1.8 } };
+// The compact window is {228, 50, 145, 210} (room-furniture D2): the frame is 8 wide, the mullion 6, the glass x 236..365; the panes and the
+// stars keep their old window-unit geometry scaled in x by 145/120 about the frame's left edge.
+export const PANE_FRAME = { x: 228, y: 50, w: 145, h: 210, frame: 8, vx: 270, vw: 6, hy: 110, hh: 6, sillY: 250, sillH: 10 };
+export const PANES = [{ x:236,y:58,w:34,h:52 },{ x:276,y:58,w:89,h:52 },{ x:236,y:116,w:34,h:134 },{ x:276,y:116,w:89,h:134 }];
+export const STARS: readonly Point3[] = [[254.6,76,.9],[295.7,70,.8],[327.1,66,1],[348.8,92,.85],[312.6,100,.8],[290.8,140,.9],[336.8,152,1],[322.3,190,.8],[348.8,218,.9]];
 type Point3 = readonly [number, number, number];
-export const WINDOW_LIGHT = { cx: 300, cy: 155, r: 2600, profile: [[0,1],[.08,.92],[.2,.78],[.4,.66],[.65,.52],[.85,.4],[1,.3]] as readonly Point[], night: .5, snuffed: .09, dawn: .5 };
+export const WINDOW_LIGHT = { cx: 300.5, cy: 155, r: 2600, profile: [[0,1],[.08,.92],[.2,.78],[.4,.66],[.65,.52],[.85,.4],[1,.3]] as readonly Point[], night: .5, snuffed: .09, dawn: .5 };
 export const DAWN_FIELD = {
-  compact: { x: 300, y: 900, rx: 155, ry: 765, shift: 0 },
-  landscape: { x: 305, y: 900, rx: 210, ry: 825, shift: 140 },
+  // The field opens from the glass's centre (room-furniture D2): x 300.5 compact; landscape: the new frame's centre x 46.5 at y 75, reaching x about 299 at y 876.
+  compact: { x: 300.5, y: 900, rx: 155, ry: 765, shift: 0 },
+  landscape: { x: 306.5, y: 900, rx: 210, ry: 825, shift: 260 },
   focusY: .06,
   profile: [[0, 1], [.55, .98], [.84, .74], [1, 0]] as readonly Point[],
   exposure: .92,
@@ -26,13 +29,18 @@ export const WALL_ORIGIN_X = -2195;
 export const WALL_ORIGIN_Y = -600;
 export const starOpacity = (dawn: number): number => 1 - dawn;
 export const DOOR_WOOD = {
- arch: { x:20,y:805,w:80,h:85,r:40 }, recess: { inset:4,width:3.4 },
- planks: [0,1,2,3].map(k=>({x:24+k*18,y:805,w:18,h:85,tone:k%2})),
- hinges: [826,866], latch: {x:72,y:842,w:18,h:17,rx:2}, threshold:{x:20,y:885.5,w:80,h:4.5,highlightY:886.2}
+ // 120 by 240 (room-furniture D1, R1): the arch's tangent points are at y 704 (top + r); the straight jambs run from there to the top of
+ // the floor strip (TABLE.y, 884). The threshold's bottom edge is y 884; the floor strip is drawn in front.
+ arch: { x:20,y:644,w:120,h:240,r:60 }, recess: { inset:4,width:3.4 },
+ planks: [0,1,2,3].map(k=>({x:24+k*28,y:644,w:28,h:240,tone:k%2})),
+ joint: { width: 2.4 },
+ hinges: [694.4,766.4], hinge: { x:24,w:38,h:9 }, latch: {x:90.6,y:786.4,w:28.8,h:27.2,rx:3.2} /* centred on the handle's centre (105, 800); owner correction 2026-11-28, room-furniture R1.11 (was 102.4, 775.2) */,
+ bar: { x:26,y:782,w:108,h:18,edge:2 }, brackets: [{x:26,y:774,w:14,h:30},{x:120,y:774,w:14,h:30}],
+ threshold:{x:16,y:878,w:128,h:6,highlightY:878.8}
 };
-export const SETTING_TOKENS = ["--set-joint", "--set-stone-0", "--set-stone-1", "--set-stone-2", "--set-stone-3", "--set-stone-4", "--set-veil", "--set-table-back", "--set-table-front", "--set-table-seam", "--set-table-edge", "--set-table-face", "--set-dish", "--set-dish-rim", "--set-dish-in", "--set-frame", "--set-frame-hi", "--set-sill", "--set-sill-hi", "--set-plank-a", "--set-plank-b", "--set-plank-joint", "--set-grain", "--set-surround", "--set-recess", "--set-threshold", "--set-iron", "--set-iron-hi", "--set-rivet", "--set-warm-tint", "--set-earth-a", "--set-earth-b", "--set-pebble", "--set-blade", "--set-mound", "--set-stone-side", "--set-shadow", "--set-board-top", "--set-board-front", "--set-board-grain", "--set-sky-low", "--set-hill-far", "--set-hill-mid", "--set-hill-near"] as const;
+export const SETTING_TOKENS = ["--set-joint", "--set-stone-0", "--set-stone-1", "--set-stone-2", "--set-stone-3", "--set-stone-4", "--set-veil", "--set-table-back", "--set-table-front", "--set-table-seam", "--set-table-edge", "--set-table-face", "--set-dish", "--set-dish-rim", "--set-dish-in", "--set-frame", "--set-frame-hi", "--set-sill", "--set-sill-hi", "--set-plank-a", "--set-plank-b", "--set-plank-joint", "--set-grain", "--set-surround", "--set-recess", "--set-threshold", "--set-iron", "--set-iron-hi", "--set-rivet", "--set-warm-tint", "--set-earth-a", "--set-earth-b", "--set-pebble", "--set-blade", "--set-mound", "--set-stone-side", "--set-shadow", "--set-board-top", "--set-board-front", "--set-board-grain", "--set-sky-low", "--set-hill-far", "--set-hill-mid", "--set-hill-near", "--set-spine-red", "--set-spine-green", "--set-spine-blue", "--set-spine-ochre", "--set-spine-brown"] as const;
 
-function wallData(seed: number) {
+function wallData(seed: number, strict = true) {
 const n = (v: number) => String(Math.round(v * 100) / 100);
 function mulberry32(seed: number) {
   let a = seed | 0;
@@ -77,7 +85,7 @@ function widths(r: () => number): number[] {
 const cd = (p: number, q: number) => Math.min(Math.abs(p - q), TILE_W - Math.abs(p - q));
 const staggered = (a: Block[], b: Block[], gap: number) => a.every((p) => b.every((q) => cd(p.x, q.x) >= gap));
 
-function build() {
+function build(strict: boolean) {
   const r = mulberry32(B_SEED ^ 0x2545f491);
   const courses: Block[][] = [];
   let attemptsSinceAccepted = 0;
@@ -93,6 +101,8 @@ function build() {
     const c = ws.map((w) => { const b: Block = { x: x % TILE_W, w, t: 0, off: 0, j: [], ins: [] }; x += w; return b; });
     if (courses.length > 0 && !staggered(courses[courses.length - 1]!, c, 30)) continue;
     if (courses.length === COURSE_COUNT - 1 && !staggered(c, courses[0]!, 30)) continue;
+    // Non-adjacent gap 12 (night-and-graveyard D8). Gap 12 builds for the shipped seed only (about 39 400 tries), so other seeds, used by the property tests, keep the old rules; recheck if WALL.seed changes.
+    if (strict && courses.some((o) => !staggered(o, c, 12))) continue;
     courses.push(c);
     attemptsSinceAccepted = 0;
   }
@@ -128,7 +138,7 @@ function build() {
   }));
   return courses;
 }
-const COURSES = build();
+const COURSES = build(strict && seed === WALL.seed);
 
 /** The nominal boundary below course c at tile x (a number in 0..TILE_W), as a tile y. For c = -1 it is the top of course 0 (the previous tile's last course). */
 function bottomAt(c: number, xt: number): number {
@@ -237,7 +247,8 @@ return { courses: COURSES, heights: HEIGHTS, shapes: SHAPES, tile: stoneTileB(),
 }
 export const wallCoursesB = (seed: number) => wallData(seed).courses;
 export const wallHeights = (seed: number) => wallData(seed).heights;
-export const wallTile = (seed: number) => wallData(seed).tile;
+/** strict = false rebuilds the wall before the non-adjacent stagger rule (the frozen Prototype's tile); test use only. */
+export const wallTile = (seed: number, strict = true) => wallData(seed, strict).tile;
 export const wallBlocks = (seed: number) => {
   const data = wallData(seed);
   const joints = data.blocksIn(WALL_ORIGIN_Y, WALL_ORIGIN_Y + data.heights.reduce((a,b)=>a+b,0));

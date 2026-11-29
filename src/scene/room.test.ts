@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CANDLE_H, DRIPS, DRIP_TOP_Y, EMBER, FLOOR_Y, STUB_H, WINDOW } from "./constants";
-import { ROOM_SVG, dripPath } from "./room";
+import { BODY_X, CANDLE_H, DRIP_INSET, DRIPS, EMBER, RIM, FLOOR_Y, STUB_H, WINDOW } from "./constants";
+import { ROOM_SVG, dripPath, dripTop, rimNearAt } from "./room";
 
 /** Attributes of the first element whose class attribute is exactly `className` (or contains it as a token). */
 function element(svg: string, tag: string, className: string): { attrs: Record<string, string>; raw: string } {
@@ -40,7 +40,8 @@ describe("ROOM_SVG: the stage", () => {
     expect(ROOM_SVG.match(/<svg\b/g)).toHaveLength(1);
   });
 
-  it("shows no text (R11.4)", () => {
+  it("shows no text of its own (R11.4, R10.2)", () => {
+    // No text element at all: the room shelf's overflow text was removed (night-and-graveyard owner correction 2).
     expect(ROOM_SVG).not.toMatch(/<text\b|<tspan\b|<title\b|<desc\b/);
     expect(ROOM_SVG.replace(/<[^>]*>/g, "").trim()).toBe("");
   });
@@ -85,9 +86,12 @@ describe("ROOM_SVG: layers (design 5.2)", () => {
   });
 
   it("lights the base through the setting and the same light mask at its front", () => {
-    const outside = ROOM_SVG.replace(groupInner(ROOM_SVG, "setting"), "").replace('class="holder-foreground"', "");
+    const outside = ROOM_SVG.replace(groupInner(ROOM_SVG, "setting"), "").replace('class="holder-foreground"', "").replace('class="holder-foreground-compact"', "");
     expect(outside).not.toMatch(/class="[^"]*\b(table|holder|dish|floor)\b/);
     expect(groupInner(ROOM_SVG,"setting")).toContain('class="holder"');
+    // R7.6: the compact dish's near rim has its own group, with the same mask pair.
+    const compact = groupInner(ROOM_SVG, "holder-foreground-compact");
+    expect(element(compact, "path", "h-front-compact-night").attrs["mask"]).toBe("url(#cw-pool-mask)");
     const foreground = groupInner(ROOM_SVG, "holder-foreground");
     const material = element(foreground, "path", "h-front").attrs;
     const night = element(foreground, "path", "h-front-night").attrs;
@@ -149,6 +153,20 @@ describe("ROOM_SVG: the lit group and the clip (F5)", () => {
   });
 });
 
+describe("ROOM_SVG: the Door's arch and bar (night-and-graveyard owner correction 1)", () => {
+  it("draws the mortar, the bar and the brackets once each, inside the door wood in the setting group", () => {
+    const wood = groupInner(groupInner(ROOM_SVG, "setting"), "door-wood");
+    for (const cls of ["w-surround", "w-mortar", "w-bar", "w-brackets"]) expect(wood.match(new RegExp(`class="${cls}"`, "g")), cls).toHaveLength(1);
+  });
+  it("keeps the bar and the brackets inside the plank area (x 24 to 136)", () => {
+    for (const cls of ["w-bar", "w-brackets"]) {
+      const d = new RegExp(`class="${cls}" d="([^"]+)"`).exec(ROOM_SVG)?.[1] ?? "";
+      expect(d, cls).not.toBe("");
+      expect(d.startsWith("M26 "), cls).toBe(true);
+    }
+  });
+});
+
 describe("ROOM_SVG: the window (F3)", () => {
   it("keeps two pane rects under the pane mask, with frame and sill only in the setting", () => {
     // R4: glass still consists of two unchanged rects; its frame belongs to the setting.
@@ -162,10 +180,10 @@ describe("ROOM_SVG: the window (F3)", () => {
     expect(inner).toContain("window-dawn");
   });
 
-  it("the two panes cover the same area: portrait, x 240..360, y 50..260", () => {
+  it("the two panes cover the same area: portrait, x 228..373, y 50..260", () => {
     for (const name of ["window-rest", "window-dawn"]) {
       const e = element(ROOM_SVG, "rect", name);
-      expect([num(e, "x"), num(e, "y"), num(e, "width"), num(e, "height")]).toEqual([240, 50, 120, 210]);
+      expect([num(e, "x"), num(e, "y"), num(e, "width"), num(e, "height")]).toEqual([228, 50, 145, 210]);
     }
     expect(WINDOW.height).toBeGreaterThan(WINDOW.width); // taller than wide
   });
@@ -203,7 +221,7 @@ describe("ROOM_SVG: the candle (F6)", () => {
     const head = groupInner(ROOM_SVG, "head");
     for (const n of [1, 2, 3]) expect(head).toContain(`drip-${n}`);
     expect(ROOM_SVG.match(/class="drip drip-\d"/g)).toHaveLength(3);
-    for (const n of [1, 2, 3]) expect(groupInner(ROOM_SVG, `drip-${n}`).match(/<path\b/g)).toHaveLength(1);
+    for (const n of [1, 2, 3]) expect(groupInner(ROOM_SVG, `drip-${n}`).match(/<path\b/g)).toHaveLength(2);
   });
 
   it("the drips have different lengths, so each one reads on its own", () => {
@@ -212,21 +230,20 @@ describe("ROOM_SVG: the candle (F6)", () => {
     expect(Math.min(...lengths)).toBeGreaterThanOrEqual(50); // long enough to read at 360 x 640 (scale 0.6)
     expect(Math.max(...lengths)).toBeLessThanOrEqual(120);
     // The longest drip, on the right, stays above the floor line even on a whole candle.
-    expect(DRIP_TOP_Y + Math.max(...lengths)).toBeLessThan(FLOOR_Y);
+    expect(RIM.cy + RIM.ry + Math.max(...lengths)).toBeLessThan(FLOOR_Y);
   });
 
-  it("the two side drips sit on the edges of the candle, their beads bulging out of its outline; the third runs down the front", () => {
-    const [left, right, front] = DRIPS;
-    expect(left.x - left.width / 2).toBeLessThan(268); // the bead leaves the body on the left
-    expect(left.x).toBeGreaterThan(268); // while the runnel stays on the wax
-    expect(right.x + right.width / 2).toBeGreaterThan(332);
-    expect(right.x).toBeLessThan(332);
-    expect(left.width).toBeGreaterThanOrEqual(18);
-    expect(right.width).toBeGreaterThanOrEqual(18);
-    expect(front.x - front.width / 2).toBeGreaterThan(268);
-    expect(front.x + front.width / 2).toBeLessThan(332);
+  it("every drip runs down the front face, 15% of the width (9.6 units) in from both sides, at three different centres (R7.11)", () => {
+    // Owner correction, 2026-11-28: the drips were at x 276, 324 and 298, the first two flush with the side edges.
+    expect(DRIP_INSET).toBeCloseTo(0.15 * (BODY_X.x1 - BODY_X.x0), 9);
+    expect(DRIPS.map((d) => d.x)).toEqual([301.5, 314.2, 285]);
+    expect(DRIPS.map((d) => [d.length, d.width])).toEqual([[62, 16], [82, 16], [50, 14]]);
+    for (const d of DRIPS) {
+      expect(d.x - d.width / 2).toBeGreaterThanOrEqual(BODY_X.x0 + DRIP_INSET);
+      expect(d.x + d.width / 2).toBeLessThanOrEqual(BODY_X.x1 - DRIP_INSET);
+    }
+    expect(new Set(DRIPS.map((d) => d.x)).size).toBe(3);
   });
-
   it("the window filter works in sRGB, so the dark gradient does not band", () => {
     expect(ROOM_SVG).toContain('color-interpolation-filters="sRGB"');
   });
@@ -239,10 +256,10 @@ describe("ROOM_SVG: the candle (F6)", () => {
 });
 
 describe("ROOM_SVG: the zone (F2, F5)", () => {
-  it("is an opaque band from the floor line down, with a rest rect and a dawn rect", () => {
+  it("is an opaque band from the floor line down, with one rest rect and no dawn rect (R11A.1)", () => {
     const rest = element(ROOM_SVG, "rect", "zone-rest");
-    const dawn = element(ROOM_SVG, "rect", "zone-dawn");
-    for (const e of [rest, dawn]) {
+    expect(ROOM_SVG).not.toContain("zone-dawn");
+    for (const e of [rest]) {
       expect(num(e, "y")).toBe(FLOOR_Y);
       expect(num(e, "x")).toBeLessThanOrEqual(-600);
       expect(num(e, "x") + num(e, "width")).toBeGreaterThanOrEqual(1200);
@@ -269,19 +286,22 @@ describe("ROOM_SVG: the pool", () => {
 describe("dripPath", () => {
   /** All coordinates of the path as (x, y) pairs, control points included. */
   function points(d: string): [number, number][] {
-    const n = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    const n = (d.split(" A")[0]?.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
     const out: [number, number][] = [];
     for (let i = 0; i + 1 < n.length; i += 2) out.push([n[i] ?? 0, n[i + 1] ?? 0]);
     return out;
   }
 
-  it("hangs from the rim and ends in a bead at the drip's length", () => {
+  it("hangs from the near rim and ends in a bead at the drip's length", () => {
     for (const d of DRIPS) {
       const pts = points(dripPath(d.x, d.length, d.width));
       const ys = pts.map((p) => p[1]);
-      expect(Math.min(...ys)).toBe(DRIP_TOP_Y);
-      expect(Math.max(...ys)).toBeGreaterThanOrEqual(DRIP_TOP_Y + d.length);
-      expect(Math.max(...ys)).toBeLessThanOrEqual(DRIP_TOP_Y + d.length + d.width * 0.2 + 0.01);
+      expect(Math.min(...ys)).toBeGreaterThanOrEqual(RIM.cy); // on the near half of the rim (R7.11), below its centre line y 480
+      expect(Math.min(...ys)).toBeCloseTo(dripTop(d.x, d.width), 2);
+      expect(Math.abs((pts[0]?.[1] ?? 0) - rimNearAt(pts[0]?.[0] ?? 0))).toBeLessThan(0.01);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(d.length, 2);
+      // The top edge goes back along the near half of the ellipse (sweep 1).
+      expect(dripPath(d.x, d.length, d.width)).toMatch(new RegExp(`A${RIM.rx} ${RIM.ry} 0 0 1 [\\d.]+ [\\d.]+ Z$`));
     }
   });
 
@@ -302,12 +322,12 @@ describe("dripPath", () => {
     expect(Math.abs(d.x - neck)).toBeLessThan(d.width / 2);
   });
 });
-describe("ROOM_SVG: the cooling glow (review, task 23)", () => {
-  it(".ember is a glow of radius 14 to 16 on the wick tip, inside .head", () => {
+describe("ROOM_SVG: the ember (R11A.3)", () => {
+  it(".ember is at most three wick widths across, on the wick tip, inside .head", () => {
     const ember = element(ROOM_SVG, "circle", "ember");
     expect(num(ember, "r")).toBe(EMBER.r);
-    expect(EMBER.r).toBeGreaterThanOrEqual(14);
-    expect(EMBER.r).toBeLessThanOrEqual(16);
+    expect(EMBER).toEqual({ cx: 300, cy: 458, r: 6 });
+    expect(EMBER.r).toBeLessThanOrEqual((3 * 4) / 2);
     expect(num(ember, "cx")).toBe(300);
     // On the wick tip: within a few units of the top of the wick (y 460).
     expect(Math.abs(num(ember, "cy") - 460)).toBeLessThanOrEqual(6);

@@ -1,0 +1,446 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Candle drip and dish seating (R7)": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227046
+      }
+    ],
+    "1.1 Drip outline from the rim ellipse and clamped bead width: `constants.ts`, `room.ts`.": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227047
+      }
+    ],
+    "1.2 Landscape near rim height and the compact near rim, curved wax line and recess: `room.ts`, `scene.css`, setting tokens.": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227048
+      }
+    ],
+    "1.3 Write property test for drip outlines in `src/scene/room.prop.test.ts` (PROP_PARAMS).": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227049
+      }
+    ],
+    "1.4 Browser checks: record the 1x near-rim height and wax-in-dish measurements at the five reference viewports.": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227050
+      }
+    ],
+    "2. Stone text (R1)": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227051
+      }
+    ],
+    "2.1 Add `writable()` and `fitsOneLine()` to the pure graveyard files, centre the text block, drop the 1000 px gate on the two-line clamp: `geometry.ts`, `text.ts`, `view-dom.ts`, `graveyard.css`.": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227052
+      }
+    ],
+    "2.2 Write property test for stone text in `src/graveyard/text.prop.test.ts` (PROP_PARAMS).": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227053
+      }
+    ],
+    "3. Graveyard sizing and layout (R2)": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227054
+      }
+    ],
+    "3.1 Implement `k(n)`, the n = 1 rule, the compact and landscape rules for n = 2 to 4, the n >= 5 rows with the `g = min(w, ...)` cap, and the clamped per-stone offsets: `geometry.ts`, `plan.ts`.": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227055
+      }
+    ],
+    "3.2 Implement the stand, the 80 x 40 return control with its visible label and 44 px hit area, the landscape `CARD_BOUNDS`, the per-composition Shelf label and the added `placeCard` avoid rectangles: `place.ts`, `view-dom.ts`, `graveyard.css`.": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227056
+      }
+    ],
+    "3.3 Extend `src/graveyard/geometry.prop.test.ts` for layout (PROP_PARAMS).": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227057
+      }
+    ],
+    "3.4 Browser checks for R2 and R1 (five viewports, n = 0 to 10, text fit, hit sizes, stand contrast per D1). Add the eight Batch 1 captures including `graveyard-three-phone.png` and `graveyard-three-desktop.png` and update `e2e/screenshot-list.ts`.": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227058
+      }
+    ],
+    "4. Checkpoint - Batch 1 ready to ship": [
+      {
+        "executionId": "23cfd052-b77b-4ad2-a013-6fd9258ef818",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795648227059
+      }
+    ],
+    "4a. Checkpoint - R7 room follow-up": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459014
+      }
+    ],
+    "5. Lighthouse lamp and beam (R3)": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459015
+      }
+    ],
+    "5.1 Move the tower to x 540, add `lampLit` in `src/graveyard/lamp.ts`, the lit and dark glass, `--lamp-lit`, the tower rim token, and the tower rectangle in `placeCard`'s avoid list: `place.ts`, `view-dom.ts`, `graveyard.css`.": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459016
+      }
+    ],
+    "5.2 Add the beam polygon in its clipped wrapper, the 10 s sweep, and the reduced-motion still angle: `place.ts`, `graveyard.css`.": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459017
+      }
+    ],
+    "6. Moon, stars and falling star (R4)": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459018
+      }
+    ],
+    "6.1 Merge the 30 background stars into one path at opacity 0.065, add `stateStarCount`, the 12 frozen `STATE_STAR_POSITIONS` and the state-star circles: `sky.ts`, `place.ts`, `graveyard.css`.": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459019
+      }
+    ],
+    "6.2 Add `previousDayKey`, `moonPhase`, the moon disc with its phase mask and `--moon-phase`, and `STRINGS.graveyard.moonText` with its hidden sentence on the graveyard group: `sky.ts`, `strings.ts`, `place.ts`, `view-dom.ts`.": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459020
+      }
+    ],
+    "6.3 Add `falling-star.ts` (`initialPlayedKey`, `eligibleSessionKey`), the Played key in `main.ts`, the streak and glow elements, and the reduced-motion halo: `falling-star.ts`, `main.ts`, `view-dom.ts`, `graveyard.css`.": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459021
+      }
+    ],
+    "6.4 Write property test for the Played key in `src/graveyard/falling-star.prop.test.ts` (PROP_PARAMS).": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459022
+      }
+    ],
+    "7. Daylight while the watch has burned out (R5)": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459023
+      }
+    ],
+    "7.1 Add the sun disc and the glow band from the published dawn stops, driven by the existing `--dawn`, with a still version under reduced motion: `place.ts`, `graveyard.css`.": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459024
+      }
+    ],
+    "8. Grass movement (R6)": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459025
+      }
+    ],
+    "8.1 Add the grass clumps, their sway and beam-lit tint, and the still version under reduced motion: `place.ts`, `graveyard.css`.": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459026
+      }
+    ],
+    "9. Sky properties and browser checks": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459027
+      }
+    ],
+    "9.1 Write property test for the sky in `src/graveyard/sky.prop.test.ts`, including the DST and `previousDayKey` cases (PROP_PARAMS).": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459028
+      }
+    ],
+    "9.2 Extend `src/graveyard/ui-only.prop.test.ts` and `art-only.prop.test.ts` with the Batch 2 inputs (PROP_PARAMS).": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459029
+      }
+    ],
+    "9.3 Browser checks for R3 to R6 (lamp states, beam clip, star radii and contrast, moon phases at 1x on the phone, falling star once, grass tint contrast). Add the four Batch 2 captures and update `e2e/screenshot-list.ts`.": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459030
+      }
+    ],
+    "10. Checkpoint - Batch 2 ready to ship": [
+      {
+        "executionId": "062a086a-8aed-47a5-98ee-3990a364d68a",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459031
+      }
+    ],
+    "11. Not yet checked: ghost placement against the new room (first Batch 3 task; every later Batch 3 task depends on it)": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459032
+      }
+    ],
+    "11.1 Apply the D6 landscape frame and CSS remap, then check in the browser that the rendered frame is `{10, 44, 152, 172}` at the three landscape sizes (item 1).": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459033
+      }
+    ],
+    "11.2 Edit `src/ghosts/slots.ts`, `src/ghosts/place.ts`, `src/ui/layout.ts` and `src/scene/constants.ts` with the new window, Door and room-shelf rectangles, guards and anchors (item 2).": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459034
+      }
+    ],
+    "11.3 Re-run P1 on the edited source in `src/ghosts/place.prop.test.ts` (PROP_PARAMS).": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459035
+      }
+    ],
+    "11.4 Re-run P2 on the edited source, with the swept drift extents against every guard and the recorded minima at all five viewports (item 3; PROP_PARAMS).": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459036
+      }
+    ],
+    "11.5 Check the Door's 8 CSS px clearance to the controls on compact (item 4) and the 44 CSS px hit targets of the return control and the Door at 0.6 scale (item 5). On any failure, stop and report under R13.5.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459037
+      }
+    ],
+    "12. Window and moon (R8)": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459038
+      }
+    ],
+    "12.1 Add `windowMoonPosition` (clamped `t`, quantised to 0.5 unit), the `--moon-x` and `--moon-y` writes in `render.ts`, and the per-phase rule (snuffed at `t = 0`, burned-out sets): `src/scene/`.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459039
+      }
+    ],
+    "12.2 Draw the moon disc, glow clipped to the pane and sill mask outside the remapped groups, with the still version under reduced motion: `room.ts`, `scene.css`.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459040
+      }
+    ],
+    "13. Door (R9)": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459041
+      }
+    ],
+    "13.1 Redraw the Door as 75 x 150 with arch, hinges, latch and threshold, with no transition in any mode: `constants.ts`, `room.ts`, `src/graveyard/` Door HTML. Re-check task 11.5 against the drawn Door.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459042
+      }
+    ],
+    "14. Room shelf (R10)": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459043
+      }
+    ],
+    "14.1 Add `countTodaysStubs` in `src/graveyard/visible.ts`, pass `todaysStubCount` through `Scene.apply` and write `--shelf-count` in `render.ts`: `main.ts`, `src/scene/`.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459044
+      }
+    ],
+    "14.2 Draw the shelf board, up to 4 stubs in `--stub-wax`, the overflow text from `STRINGS.graveyard.more`, in both compositions: `room.ts`, `scene.css`, `light.ts`.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459045
+      }
+    ],
+    "14.3 Write property test for stubs and window-moon progress in `src/graveyard/shelf.prop.test.ts` and a `windowMoonPosition` test beside `src/scene/light.prop.test.ts` (PROP_PARAMS).": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459046
+      }
+    ],
+    "15. Wall stripes (R11)": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459047
+      }
+    ],
+    "15.1 Add the non-adjacent stagger check (gap 12) to `build()` in `src/scene/setting.ts`, and test the joint-alignment coverage against the shipped seed.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459048
+      }
+    ],
+    "15.2 The fix re-rolls the wall. Re-measure the seed-pinned room-art numbers named in D8 (block counts, accent share, joint and board contrast P14), and update the tests and steering where a number moved. No screenshot is retaken here: the wall's retake happens once, at the task 17 checkpoint.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459049
+      }
+    ],
+    "16. Batch 3 properties and browser checks": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459050
+      }
+    ],
+    "16.1 Extend `ui-only.prop.test.ts` and `art-only.prop.test.ts` with the window moon, Door and room shelf (PROP_PARAMS).": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459051
+      }
+    ],
+    "16.2 Browser checks for R8 to R11 (moon arc inside the glass, Door ratio and floor contact, shelf 0/1/5 stubs, stripe test of R11.2 at 1920 x 1080 and 3840 x 2160). Add the nine Batch 3 captures and update `e2e/screenshot-list.ts`.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459052
+      }
+    ],
+    "16A. The burned-out room at dawn (R11A; owner's review at 3819 x 1876, 2026-11-25; not to be built until the owner says so)": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459053
+      }
+    ],
+    "16A.1 Time band: remove `.zone-dawn` and `--zone-bg-brightest`, keep `--zone-bg-darkest` in every phase with a fixed short shadow, and add at most a faint warm lift inside the window shaft above y 900. Update the room-art handoff tests that expect the bright band (`src/scene/scene.css.test.ts`, `src/ui/style.test.ts`, `src/scene/room.test.ts`, the e2e band samples at dawn) to the one rest colour and keep the text contrast checks.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459054
+      }
+    ],
+    "16A.2 Ember: `EMBER` to `{ cx: 300, cy: 458, r: 6 }`, a 10 s `ember-fade` animation under `data-ember=\"on\"`, hidden under reduced motion, set in `render.ts` only on a `lit` or `paused` to `burned-out` change seen in this page (none after a reload). Grep for other readers of `cooling` before removing it. Update the radius checks in `room.test.ts` and the opacity test in `scene.css.test.ts`.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459055
+      }
+    ],
+    "16A.3 Ghosts at dawn: `data-dawn` on the ghost layer root from the phase, the two dawn opacity values, `.drift { animation: none }` in `ghosts.css`. Measure the paler outline against the dawn room and raise the values until 3:1 holds. Add the unit checks (same plan in `lit` and `burned-out`; no drift animation at dawn; lit values return).": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459056
+      }
+    ],
+    "16A.4 Browser checks in `e2e/night-candle.spec.ts` and `e2e/ghosts.spec.ts`: band colour equals the rest colour in all five phases; ember absent at once after a reload while `burned-out`, present after a live burn-out at its end and 0 opacity 10 s later, absent under reduced motion; ghost positions and count equal in `lit` and `burned-out`, opacity lower, no drift. Run the unit and e2e suites for the files touched.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459057
+      }
+    ],
+    "17. Checkpoint - Batch 3 ready to ship": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459058
+      }
+    ],
+    "18. Documentation and usage log (after the Batch 3 checkpoint)": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459059
+      }
+    ],
+    "18.1 Update `README` (screenshot count 87, new features) and the state table in `.kiro/steering/product.md` (BRIEF is not edited).": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459060
+      }
+    ],
+    "18.2 Update `.kiro/steering/structure.md`: screenshot counts, new files (`lamp.ts`, `sky.ts`, `falling-star.ts`, their tests), new byte and element baselines in `tech.md`.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459061
+      }
+    ],
+    "18.3 Add the build's entry to `KIRO_USAGE.md` in the existing dated format.": [
+      {
+        "executionId": "e35cf077-1971-4313-9c16-6bfe9180adf8",
+        "chatSessionId": "sess_f288a9f4-17e3-4ccd-872f-20d192380ad1",
+        "timestamp": 1795752459062
+      }
+    ]
+  }
+}

@@ -2,9 +2,9 @@ import * as fc from "fast-check";
 import { expect, it } from "vitest";
 import { INITIAL_STATE } from "../engine";
 import { PROP_PARAMS } from "../engine/test-kit";
-import { CANDLE_H, FLOOR_Y } from "./constants";
+import { BODY_X, CANDLE_H, DRIP_CLEARANCE, DRIP_INSET, DRIPS, FLOOR_Y, RIM } from "./constants";
 import { candleHeightUnits, sceneModel } from "./model";
-import { ROOM_SVG } from "./room";
+import { ROOM_SVG, dripPath, rimNearAt } from "./room";
 
 const attrs = (tag: string) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>[m[1],m[2]]));
 it("Feature: room-art, Property 9: The compact base stays behind the candle",()=>{
@@ -46,4 +46,75 @@ it("Feature: room-art, Property 9: The compact base stays behind the candle",()=
   if(Number(body.y)+CANDLE_H!==FLOOR_Y)errors.push(`body base ${Number(body.y)+CANDLE_H}`);
   expect(errors).toEqual([]);
  }),PROP_PARAMS);
+});
+
+const coordinates = (d: string): [number, number][] => {
+  const n = (d.split(" A")[0]?.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  return Array.from({ length: Math.floor(n.length / 2) }, (_, i) => [n[2 * i] ?? 0, n[2 * i + 1] ?? 0]);
+};
+
+it("Feature: night-and-graveyard, Property 7: Drip outlines stay inside the wax with a rounded or clipped end", () => {
+  // Owner correction, 2026-11-28 (R7.11): centres inside the inset range, so the bead can keep 9.6 units from both sides.
+  const lo = BODY_X.x0 + DRIP_INSET, hi = BODY_X.x1 - DRIP_INSET;
+  const input = fc.record({
+    cx: fc.double({ min: lo, max: hi, noNaN: true }),
+    length: fc.integer({ min: 50, max: 140 }),
+    width: fc.integer({ min: 4, max: 24 }),
+  });
+  fc.assert(
+    fc.property(input, ({ cx, length, width }) => {
+      const path = dripPath(cx, length, width);
+      const pts = coordinates(path);
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      // R7.2 and R7.11: every point, control points and beads included, 15% of the width (9.6 units) in from either side of the body.
+      expect(Math.min(...xs)).toBeGreaterThanOrEqual(lo - 0.01);
+      expect(Math.max(...xs)).toBeLessThanOrEqual(hi + 0.01);
+      // R7.11: the top edge starts on the near (front) half of the rim ellipse and returns along it; nothing lies above the rim's centre line.
+      expect(Math.min(...ys)).toBeGreaterThanOrEqual(RIM.cy - 0.01);
+      expect(Math.abs((pts[0]?.[1] ?? 0) - rimNearAt(pts[0]?.[0] ?? cx))).toBeLessThan(0.01);
+      expect(path).toMatch(/A32 6 0 0 1 [\d.]+ [\d.]+ Z$/);
+      // The neck is narrower than the bead, which stays within its requested width.
+      const neck = cx - (pts[0]?.[0] ?? cx);
+      const half = Math.max(...xs.map((x) => Math.abs(x - cx)));
+      expect(neck).toBeLessThanOrEqual(half + 0.01);
+      expect(half).toBeLessThanOrEqual(width / 2 + 0.01);
+      const bottom = Math.max(...ys);
+      expect((bottom - Math.min(...ys)) * 0.8).toBeGreaterThanOrEqual(24);
+      // The endpoint shared by the two lower cubics is at the centre, with both
+      // horizontal tangent handles and a curved path on either side of it.
+      const bottomCurves = [...path.matchAll(/C([^CLA]+)/g)].slice(1, 3).map((curve) => coordinates(curve[1] ?? ""));
+      expect(bottomCurves[0]?.[2]?.[0]).toBeCloseTo(cx, 2);
+      if (half > 0.04) {
+        expect(bottomCurves.map((curve) => curve.filter(([, y]) => y === bottom).length)).toEqual([2, 1]);
+      }
+      const run = coordinates(dripPath(cx, length, width, true));
+      expect(run[0]).toEqual(pts[0]);
+      expect(run.every(([x]) => x >= lo - 0.01 && x <= hi + 0.01)).toBe(true);
+      // When clearance is lost, the narrow run reaches beyond the entire possible
+      // clipping interval. The shared near-rim clip sets its actual visible end.
+      expect(Math.max(...run.map(([, y]) => y))).toBeGreaterThan(bottom + DRIP_CLEARANCE);
+    }),
+    PROP_PARAMS,
+  );
+});
+
+it("Feature: night-and-graveyard, Property 7: the shipped drips keep their order, lengths and marks", () => {
+  const [left, right, front] = DRIPS;
+  expect(right.length).toBeGreaterThan(left.length);
+  expect(left.length).toBeGreaterThan(front.length);
+  // R7.11: three different centres, every point (beads included) at least 9.6 units in from either side, starting on the near rim.
+  expect(new Set(DRIPS.map((d) => d.x)).size).toBe(3);
+  for (const d of DRIPS) {
+    const pts = coordinates(dripPath(d.x, d.length, d.width));
+    const xs = pts.map((p) => p[0]);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(BODY_X.x0 + DRIP_INSET);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(BODY_X.x1 - DRIP_INSET);
+    expect(Math.abs((pts[0]?.[1] ?? 0) - rimNearAt(pts[0]?.[0] ?? 0))).toBeLessThan(0.01);
+  }
+  // Inset rule, outside the generator's range too: a centre given at the side is pulled in, so no point reaches the side edge.
+  for (const x of [BODY_X.x0, BODY_X.x1, 250, 350]) {
+    const xs = coordinates(dripPath(x, 60, 16)).map((p) => p[0]);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(BODY_X.x0 + DRIP_INSET - 0.01);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(BODY_X.x1 - DRIP_INSET + 0.01);
+  }
 });

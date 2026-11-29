@@ -32,7 +32,7 @@ export function roomToPx(w: number, h: number, x: number, y: number): { x: numbe
 export function windowPoint(w: number, h: number, x: number, y: number): { x: number; y: number } {
   if (!placeControls(w, h).landscapeScene) return { x, y };
   return {
-    x: LANDSCAPE_WINDOW.x + x - WINDOW.x,
+    x: LANDSCAPE_WINDOW.x + (x - WINDOW.x) * LANDSCAPE_WINDOW.width / WINDOW.width,
     y: LANDSCAPE_WINDOW.y + (y - WINDOW.y) * LANDSCAPE_WINDOW.height / WINDOW.height,
   };
 }

@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { HistoryEntry } from "../src/engine";
-import { CARD_RIM_PX, DOOR_RECT, PANEL_RECT, RING_CLEAR_PX, RING_PX, stoneRect, stubRect } from "../src/graveyard/geometry";
+import { MORE_GAP, PANEL_RECT, STAND, RING_CLEAR_PX, RING_PX, compositionFor, shelfFrame, stoneLayout, stubRect } from "../src/graveyard/geometry";
 import { STRINGS } from "../src/strings";
 import { fill } from "../src/ui/format";
 import {
@@ -121,10 +121,20 @@ for (const { name, history } of HISTORIES) {
 
         expect(await scrolls(page), "no scroll in either direction").toBe(false);
 
-        // Item rectangles are the geometry values scaled by the stage box, within 1 px.
-        seen.stones.forEach((r, i) => expect(near(r, toPage(stoneRect(i), stage)), `stone ${i} ${JSON.stringify(r)}`).toBe(true));
-        seen.rows.forEach((row, ri) => row.forEach((r, j) => expect(near(r, toPage(stubRect(ri, j), stage)), `stub ${ri}.${j} ${JSON.stringify(r)}`).toBe(true)));
-        expect(near(seen.back, toPage(DOOR_RECT, stage)), "the return control is at the Door's rectangle").toBe(true);
+        // Item rectangles are the geometry values scaled by the stage box, within 1 px (night-and-graveyard D1: the stones by
+        // `stoneLayout` for the composition, the shelf block and the return control moved down by `shelfShift`).
+        const comp = compositionFor(viewport.width, viewport.height);
+        const stoneIds = await page.evaluate(() => [...document.querySelectorAll("#graveyard-stones button.item")].map((el) => el.id));
+        const countShown = (await page.locator("#graveyard-stones-count").count()) > 0;
+        const layout = stoneLayout(stoneIds, comp, countShown).rects, frame = shelfFrame(stoneIds.length, comp, countShown, seen.rows.length), shift = frame.shift;
+        // Owner correction 3, round 4: where the view is too short below the stand (landscape), the shelf's Count_Line stands right of it.
+        const beside = frame.count.x > 500;
+        seen.stones.forEach((r, i) => expect(near(r, toPage(layout[i] ?? { x: 0, y: 0, w: 0, h: 0 }, stage)), `stone ${i} ${JSON.stringify(r)}`).toBe(true));
+        seen.rows.forEach((row, ri) => row.forEach((r, j) => {
+          const base = stubRect(ri, j);
+          expect(near(r, toPage({ ...base, y: base.y + shift }, stage)), `stub ${ri}.${j} ${JSON.stringify(r)}`).toBe(true);
+        }));
+        expect(near(seen.back, toPage(frame.back, stage)), "the return control below the shelf block").toBe(true);
         // Q56: placement range retained; backing contrast is measured from real pixels by Q55.
         const core = toPage(PANEL_RECT, stage);
 
@@ -137,7 +147,11 @@ for (const { name, history } of HISTORIES) {
         ];
         for (const [i, a] of boxes.entries()) {
           expect(inside(a.rect, vp), `${a.label} inside the viewport`).toBe(true);
-          expect(inside(a.rect, stageRect(stage)), `${a.label} inside the stage box`).toBe(true);
+          // Compact: inside the stage box. Landscape: the stones spread over the visible field (R2.4), everything else stays on the stage.
+          const shelfCount = beside && a.label.startsWith("count") && a.label.includes("days");
+          // Owner decision A3, round 5: where the view is too short, the return control stands left of the date labels, past the stage.
+          const backLeft = a.label === "return control" && frame.back.x < 0;
+          if (!comp.landscape || !(a.label.startsWith("stone") || shelfCount || backLeft)) expect(inside(a.rect, stageRect(stage)), `${a.label} inside the stage box`).toBe(true);
           for (const b of boxes.slice(i + 1)) expect(overlaps(a.rect, b.rect, 0.5), `${a.label} and ${b.label} overlap`).toBe(false);
         }
         // The focus ring (D14): every item and the return control, grown by the ring (3 px offset and 3 px width, checked in E6), keeps
@@ -147,7 +161,7 @@ for (const { name, history } of HISTORIES) {
           for (const t of seen.ink) expect(separation(ring, t.rect), `the ring of ${b.label} and ${t.label}`).toBeGreaterThanOrEqual(RING_CLEAR_PX - 0.01);
         }
         // Every text retains the legacy PANEL_RECT placement range; Q55 checks actual backing pixels.
-        for (const t of seen.lines) expect(inside(t.rect, core), `${t.label} in the placement range`).toBe(true);
+        for (const t of seen.lines) if (!(beside && t.label.startsWith("count") && t.label.includes("days"))) expect(inside(t.rect, core), `${t.label} in the placement range`).toBe(true);
         // Everything of the view is above the Floor_Band (room y 900), and the visible Settings control is clear of the view.
         const floorTop = stage.oy + 900 * stage.scale;
         for (const b of [...boxes, { label: "the Place", rect: seen.panel }]) expect(b.rect.y + b.rect.h, `${b.label} above the Floor_Band`).toBeLessThanOrEqual(floorTop + 0.5);
@@ -155,13 +169,16 @@ for (const { name, history } of HISTORIES) {
 
         expect(near(seen.panel,toPage(PLACE_RECT,stage)),"the Place clip rectangle (Q56)").toBe(true);
 
-        // Hit sizes: at least 44 px on the smallest stage.
-        if (viewport.width === 360) {
-          for (const b of boxes.filter((x) => /^(stone|stub|return)/.test(x.label))) {
-            expect(b.rect.w, `${b.label} width`).toBeGreaterThanOrEqual(44);
-            expect(b.rect.h, `${b.label} height`).toBeGreaterThanOrEqual(44);
-          }
+        // Hit sizes: at least 44 px at every viewport (R2.3, R2.9). The return control's face is 80 x 40 units; its hit area reaches
+        // 44 px past the face (R2.12), read from its ::after box.
+        for (const b of boxes.filter((x) => /^(stone|stub)/.test(x.label))) {
+          expect(b.rect.w, `${b.label} width`).toBeGreaterThanOrEqual(44);
+          expect(b.rect.h, `${b.label} height`).toBeGreaterThanOrEqual(44);
         }
+        const hit = await page.locator("#graveyard-back").evaluate((el) => { const s = getComputedStyle(el, "::after"); return { w: parseFloat(s.width), h: parseFloat(s.height) }; });
+        expect(hit.w).toBeGreaterThanOrEqual(44);
+        expect(hit.h).toBeGreaterThanOrEqual(44);
+        expect(seen.back.w * seen.back.h / stage.scale ** 2, "the return control's face is at most 3 400 room units").toBeLessThanOrEqual(3400 + 1);
 
         // The Count_Lines and the "+n more" texts say the exact numbers of the stored history.
         const want = await expectedCounts(page, history);
@@ -171,6 +188,11 @@ for (const { name, history } of HISTORIES) {
         expect(shelfCount === 0 ? null : await page.locator("#graveyard-shelf-count").textContent()).toBe(want.days);
         const more = await page.evaluate(() => [...document.querySelectorAll("#graveyard-shelf .day")].map((d) => d.querySelector(".more")?.textContent ?? null));
         expect(more).toEqual(want.more);
+        // The "+n more" text keeps at least 12 units from the stand's right edge (owner correction after deployment, 2026-11-26),
+        // measured from the drawn glyphs.
+        const moreLefts = await page.evaluate(() => [...document.querySelectorAll("#graveyard-shelf .day .more")].map((el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect().left; }));
+        const standRight = stage.ox + (STAND.x + STAND.w) * stage.scale;
+        for (const left of moreLefts) expect(left - standRight, "the gap of \"+n more\" to the stand").toBeGreaterThanOrEqual(MORE_GAP * stage.scale - 0.01);
         if (name === "large") {
           expect(want.stones).not.toBeNull();
           expect(want.days).not.toBeNull();
@@ -195,20 +217,14 @@ for (const { name, history } of HISTORIES) {
           const own = items[i];
           if (own !== undefined) {
             expect(overlaps(card, own, 0.5), `card covers its own Item ${id}`).toBe(false);
-            // Nor, with its 4 px rim, the Item's focus ring (D16).
-            expect(separation(card, own), `card of ${id} and its Item's ring`).toBeGreaterThanOrEqual(RING_PX + CARD_RIM_PX - 0.01);
+            // 8 units from its Item's hit box when above it (R2.16, owner correction after deployment, 2026-11-26); below a stone it
+            // starts 8 units under the mound, so at least that far; centred on it unless the viewport edge shifts it.
+            expect(separation(card, own), `card of ${id} and its Item`).toBeGreaterThanOrEqual(8 * stage.scale - 0.01);
           }
           expect(overlaps(card, seen.back, 0.5), `card of ${id} and the return control`).toBe(false);
           expect(inside(card, seen.panel), `card of ${id} inside the panel`).toBe(true);
           expect(inside(card, vp), `card of ${id} inside the viewport`).toBe(true);
           if (seen.settings !== null) expect(overlaps(card, seen.settings, 0.5), `card of ${id} and Settings`).toBe(false);
-          // The card with its rim never cuts into a label's text: each label's drawn text is either clear of it or wholly under it (D16).
-          const rimmed = { x: card.x - CARD_RIM_PX, y: card.y - CARD_RIM_PX, w: card.w + 2 * CARD_RIM_PX, h: card.h + 2 * CARD_RIM_PX };
-          for (const t of seen.ink.filter((x) => x.label.startsWith("label"))) {
-            const clear = !overlaps(rimmed, t.rect, 0);
-            const under = inside(t.rect, rimmed, 0);
-            expect(clear || under, `card of ${id} cuts into ${t.label}`).toBe(true);
-          }
         }
         expect(await scrolls(page), "no scroll with a card shown").toBe(false);
         expect(app.errors).toEqual([]);
@@ -237,6 +253,32 @@ test("an empty history shows both empty-state lines and no Tab stop in the Group
     // "" is the focus leaving the page between two cycles of the Tab order.
     expect(new Set(stops.filter((id) => id !== "")), JSON.stringify(stops)).toEqual(new Set(["graveyard-back", "settings-button"]));
     expect(await scrolls(page)).toBe(false);
+  } finally {
+    await app.close();
+  }
+});
+
+// night-and-graveyard task 11.5 (R9.6, R2.12, R12.4): hit targets at the smallest scale, 360 x 640 (0.6).
+test("the Door and the return control reach 44 CSS px at 360 x 640", async ({ browser }) => {
+  const app = await openGraveyardApp(browser, { fixture: graveyardFixture("idle-small", "idle", smallHistory), viewport: GRAVEYARD_VIEWPORTS[0] });
+  try {
+    const { page } = app;
+    const door = await page.locator("#door").boundingBox();
+    if (!door) throw new Error("Missing the Door");
+    console.log("T11.5 door", JSON.stringify(door));
+    expect(door.width).toBeGreaterThanOrEqual(44);
+    expect(door.height).toBeGreaterThanOrEqual(44);
+    await openView(page);
+    const back = await page.locator("#graveyard .back").boundingBox();
+    if (!back) throw new Error("Missing the return control");
+    const hit = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector("#graveyard .back") as Element, "::after");
+      return { w: parseFloat(style.width), h: parseFloat(style.height) };
+    });
+    console.log("T11.5 back", JSON.stringify(back), "hit", JSON.stringify(hit));
+    expect(Math.max(back.width, hit.w)).toBeGreaterThanOrEqual(44);
+    expect(Math.max(back.height, hit.h)).toBeGreaterThanOrEqual(44);
+    expect(app.errors).toEqual([]);
   } finally {
     await app.close();
   }
