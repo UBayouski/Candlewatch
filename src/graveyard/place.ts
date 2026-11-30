@@ -6,8 +6,26 @@ export const HORIZON_Y = 224;
 export const HAZE = 60;
 export const DOORWAY = { cx: 60, cy: 847.5, r: 760, sx: 1.7 };
 export const PLACE_CLIP_Y = 900;
+/**
+ * The eased end of the haze (night-and-graveyard R2.21, task 25): the fade under the hills keeps its old straight slope (1 / HAZE per
+ * unit) down to two thirds of HAZE, then slows to a stop over this many units, so it ends at HORIZON_Y + HAZE + HAZE_TAIL with no corner.
+ */
+export const HAZE_TAIL = 20;
+/**
+ * The haze ramp as [room y, value] stops, 0 at the horizon and 1 at its end: the night overlay's mask and the ground's opacity both follow it.
+ * Linear to y 264 (2/3), then the quadratic ease-out that continues that slope and reaches zero slope at y 304, sampled every 10 units.
+ */
+export const HAZE_RAMP: readonly Point[] = (() => {
+  const start = HORIZON_Y + (2 / 3) * HAZE, end = HORIZON_Y + HAZE + HAZE_TAIL, slope = 1 / HAZE;
+  const ease = (y: number) => { const u = y - start; return 2 / 3 + slope * u - (slope * u * u) / (2 * (end - start)); };
+  const stops: Point[] = [[HORIZON_Y, 0], [start, 2 / 3]];
+  for (let y = start + 10; y < end; y += 10) stops.push([y, Math.round(ease(y) * 10000) / 10000]);
+  stops.push([end, 1]);
+  return stops;
+})();
 export const GROUND_RECT: Rect = { x: -2200, y: HORIZON_Y, w: 5000, h: PLACE_CLIP_Y - HORIZON_Y };
-export const SKY_RECT: Rect = { x: -2200, y: -600, w: 5000, h: HORIZON_Y + HAZE + 600 };
+/** The sky is drawn down to the end of the eased haze, so the ground never fades over an empty band (task 25; it ended at y 284). */
+export const SKY_RECT: Rect = { x: -2200, y: -600, w: 5000, h: HORIZON_Y + HAZE + HAZE_TAIL + 600 };
 
 export function shelfBoard(rowY: number, count: number): Rect {
   return { x: 109, y: rowY + 69, w: count * 84 + 8, h: 12 };

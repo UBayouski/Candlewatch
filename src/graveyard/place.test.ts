@@ -4,11 +4,12 @@ import { planView } from "./plan";
 import { fixedOffsetDay } from "./test-kit";
 import { DEFAULT_LIMITS, visibleHistory } from "./visible";
 import { COUNT_LINE_Y, stoneFace, stoneRect, stubRect } from "./geometry";
-import { DOORWAY, GROUND_RECT, HAZE, HORIZON_Y, PLACE_CLIP_Y, SKY_RECT, groundMarks, moundTopAt, shelfBoard, stoneMound, stoneShadow, stoneOutline, textRects } from "./place";
+import { DOORWAY, GROUND_RECT, HAZE, HAZE_TAIL, HORIZON_Y, PLACE_CLIP_Y, SKY_RECT, groundMarks, moundTopAt, shelfBoard, stoneMound, stoneShadow, stoneOutline, textRects } from "./place";
 
 it("pins D9 and derives boards without changing Item rectangles",()=>{
  expect(HORIZON_Y).toBe(224);expect(HAZE).toBe(60);expect(PLACE_CLIP_Y).toBe(900);expect(DOORWAY).toEqual({cx:60,cy:847.5,r:760,sx:1.7});
- expect(SKY_RECT.y+SKY_RECT.h).toBe(284);expect(GROUND_RECT.y+GROUND_RECT.h).toBe(900);
+ // Task 25: the sky is drawn down to the end of the eased haze (y 304, was 284), so the ground never fades over an empty band.
+ expect(HAZE_TAIL).toBe(20);expect(SKY_RECT.y+SKY_RECT.h).toBe(304);expect(GROUND_RECT.y+GROUND_RECT.h).toBe(900);
  expect(stoneRect(0)).toEqual({x:40,y:257,w:100,h:74});expect(stubRect(0,0)).toEqual({x:114,y:505,w:74,h:74});
  expect(shelfBoard(505,4)).toEqual({x:109,y:574,w:344,h:12});
 });

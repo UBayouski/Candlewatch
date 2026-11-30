@@ -49,7 +49,7 @@ import { guardCancel, guardClick, guardDown, guardFocus, guardReset, NO_GESTURE 
 import type { TapGuard } from "./tap-guard";
 import { DEFAULT_LIMITS, visibleHistory } from "./visible";
 import { dawnFor } from "./view";
-import { BACKGROUND_STARS, BEAM, DOORWAY, FALL_START, GLOW_TOP, GRASS, HAZE, LAMP_GLOW_R, grassBaseY, grassPath, lanternPaths, HILLS, HORIZON_Y, MOON, MOUND_OPAQUE, STATE_STAR_POSITIONS, SUN, TOWER, buriedOutline, groundMarks, hillPath, moundBelow, moundCap, shelfBoard, stoneBury, stoneMound, stoneShadow, stoneShadowBehind, visibleOutline } from "./place";
+import { BACKGROUND_STARS, BEAM, DOORWAY, FALL_START, GLOW_TOP, GRASS, HAZE, HAZE_RAMP, HAZE_TAIL, LAMP_GLOW_R, SKY_RECT, grassBaseY, grassPath, lanternPaths, HILLS, HORIZON_Y, MOON, MOUND_OPAQUE, STATE_STAR_POSITIONS, SUN, TOWER, buriedOutline, groundMarks, hillPath, moundBelow, moundCap, shelfBoard, stoneBury, stoneMound, stoneShadow, stoneShadowBehind, visibleOutline } from "./place";
 import { lampLit } from "./lamp";
 import { moonPhase, moonShadow, stateStarCount } from "./sky";
 import { fill } from "../ui/format";
@@ -57,6 +57,12 @@ import type { DoorView, View } from "./view";
 
 const n=(v:number)=>String(Math.round(v*100)/100);
 const HORIZON=HORIZON_Y;
+/** Where the eased haze ends (task 25). */
+const HAZE_END=HORIZON_Y+HAZE+HAZE_TAIL;
+/** A gradient offset or opacity to four decimals (0.0001 of the ground's 676 units is under 0.07 units). */
+const f4=(v:number)=>String(Math.round(v*10000)/10000);
+/** An sRGB grey for a mask value in [0, 1]. */
+const grey=(v:number)=>`#${Math.round(Math.min(1,Math.max(0,v))*255).toString(16).padStart(2,"0").repeat(3)}`;
 
 /** What the sky shows (night-and-graveyard R3 to R6): the lamp, the state stars, the moon's phase and the falling star. */
 export interface SkyInput {
@@ -84,12 +90,16 @@ export function placeSvg(plan:ViewPlan,doc:Document,sky:SkyInput=NO_SKY):SVGSVGE
  const defs=add(svg,"defs");rect(add(defs,"clipPath",{id:"cw-place-clip"}),"",-2200,-600,5000,1500);
  const grad=(tag:string,id:string,values:Readonly<Record<string,string|number>>,stops:Readonly<Record<string,string|number>>[])=>{const g=add(defs,tag,{id,...values});for(const stop of stops)add(g,"stop",stop);};
  grad("linearGradient","cw-place-sky",{gradientUnits:"userSpaceOnUse",x1:0,y1:-600,x2:0,y2:HORIZON+HAZE},[{class:"ps-0",offset:0},{class:"ps-1",offset:.7},{class:"ps-2",offset:1}]);
- grad("linearGradient","cw-place-ground",{gradientUnits:"userSpaceOnUse",x1:0,y1:HORIZON,x2:0,y2:900},[{class:"pg-h",offset:0,"stop-opacity":0},{class:"pg-0",offset:HAZE/(900-HORIZON)},{class:"pg-1",offset:1}]);
- grad("linearGradient","cw-haze-ramp",{gradientUnits:"userSpaceOnUse",x1:0,y1:HORIZON,x2:0,y2:HORIZON+HAZE},[{offset:0,"stop-color":"#000"},{offset:1,"stop-color":"#fff"}]);
+ // night-and-graveyard R2.21 (task 25): the ground's fade-in and the night overlay's mask follow the same eased HAZE_RAMP, which keeps
+ // the old straight slope under the hills and then slows to a stop at HAZE_END, so the haze has no corner where it ends.
+ grad("linearGradient","cw-place-ground",{gradientUnits:"userSpaceOnUse",x1:0,y1:HORIZON,x2:0,y2:900},[...HAZE_RAMP.map(([y,v]):Record<string,string>=>v<1?{class:"pg-h",offset:f4((y-HORIZON)/(900-HORIZON)),"stop-opacity":f4(v)}:{class:"pg-0",offset:f4((y-HORIZON)/(900-HORIZON))}),{class:"pg-1",offset:1}]);
+ // The mask ramp is grey in sRGB, as the old black-to-white ramp was, so down to two thirds of HAZE it is the same ramp as before.
+ grad("linearGradient","cw-haze-ramp",{gradientUnits:"userSpaceOnUse",x1:0,y1:HORIZON,x2:0,y2:HAZE_END},HAZE_RAMP.map(([y,v])=>({offset:f4((y-HORIZON)/(HAZE_END-HORIZON)),"stop-color":grey(v)})));
  grad("linearGradient","cw-mound-fade",{x1:0,y1:0,x2:0,y2:1},[{class:"mf-0",offset:0},{class:"mf-0",offset:MOUND_OPAQUE},{class:"mf-1",offset:1}]);
  grad("radialGradient","cw-doorway-hole",{},[{offset:0,"stop-color":"#000","stop-opacity":.95},{offset:.6,"stop-color":"#000","stop-opacity":.7},{offset:1,"stop-color":"#000","stop-opacity":0}]);
  const mask=add(defs,"mask",{id:"cw-place-mask",maskUnits:"userSpaceOnUse",x:-2200,y:HORIZON,width:5000,height:900-HORIZON});
- rect(mask,"",-2200,HORIZON,5000,HAZE,{fill:"url(#cw-haze-ramp)"});rect(mask,"",-2200,HORIZON+HAZE,5000,900-HORIZON-HAZE,{fill:"#fff"});
+ // One rectangle over the whole ground (task 25): two rectangles meeting at HORIZON + HAZE left a one-pixel seam when the view was scaled.
+ rect(mask,"haze",-2200,HORIZON,5000,900-HORIZON,{fill:"url(#cw-haze-ramp)"});
  add(mask,"circle",{class:"doorway",cx:DOORWAY.cx,cy:DOORWAY.cy,r:DOORWAY.r,fill:"url(#cw-doorway-hole)",transform:`translate(${DOORWAY.cx} ${DOORWAY.cy}) scale(${DOORWAY.sx} 1) translate(${-DOORWAY.cx} ${-DOORWAY.cy})`});
  // Batch 2 defs: the Dawn glow band, the lamp's glow, the beam's fade and its clip to the sky and hills, the moon's phase mask.
  grad("linearGradient","cw-glow",{gradientUnits:"userSpaceOnUse",x1:0,y1:GLOW_TOP,x2:0,y2:HORIZON},[{class:"pd-0",offset:0},{class:"pd-1",offset:.25},{class:"pd-2",offset:1}]);
@@ -101,7 +111,7 @@ export function placeSvg(plan:ViewPlan,doc:Document,sky:SkyInput=NO_SKY):SVGSVGE
  rect(add(defs,"clipPath",{id:"cw-beam-clip"}),"",-2200,-600,5000,HORIZON+600);
  const moonMask=add(defs,"mask",{id:"cw-moon"});
  add(moonMask,"circle",{cx:MOON.cx,cy:MOON.cy,r:MOON.r,fill:"#fff"});add(moonMask,"circle",{cx:n(MOON.cx-moonShadow(sky.moon)*MOON.r),cy:MOON.cy,r:MOON.r+.5,fill:"#000"});
- const content=add(svg,"g",{"clip-path":"url(#cw-place-clip)"});rect(content,"p-sky",-2200,-600,5000,HORIZON+HAZE+600,{fill:"url(#cw-place-sky)"});
+ const content=add(svg,"g",{"clip-path":"url(#cw-place-clip)"});rect(content,"p-sky",SKY_RECT.x,SKY_RECT.y,SKY_RECT.w,SKY_RECT.h,{fill:"url(#cw-place-sky)"});
  // R5: the low sun, partly behind the far hills, shown by --dawn; drawn first so its glow passes behind the stars and the moon.
  add(content,"circle",{class:"p-sun",cx:SUN.cx,cy:SUN.cy,r:SUN.glow,fill:"url(#cw-sun)"});
  // The warm horizon band is sky: it sits behind every hill (pixel check, item 4: drawn over the far and middle hills it brightened

@@ -96,7 +96,8 @@ candlewatch/
                        PNGs), controls-fixtures.ts (openApp, settle, placement helpers), font-fixtures.ts (font loading and figure measuring),
                        graveyard.spec.ts (the Door, the view, items by keys and taps, cards, Escape order, marker, tap highlight),
                        graveyard-layout.spec.ts (four viewports, small, large and empty history, ring clearance, card placement),
-                       graveyard-a11y.spec.ts (aria snapshots, live log, label count, focus ring, contrast), ghosts.spec.ts (counts, live
+                       graveyard-a11y.spec.ts (aria snapshots, live log, label count, focus ring, contrast), graveyard-horizon.spec.ts (no line at
+                       the end of the haze, night-and-graveyard R2.21), ghosts.spec.ts (counts, live
                        hide and show, slots, reduced motion, drift, ghosts off), graveyard-fixtures.ts (histories, stored states, door and
                        ghost readings, visibility, room units to pixels),
                        room-art-fixtures.ts, room-art-*.spec.ts (E1 to E15), screenshot-list.ts (99-name inventory), prototype.spec.ts (opt-in frozen Prototype check),
