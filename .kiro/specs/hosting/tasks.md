@@ -126,13 +126,13 @@ Build order note: the Blueprint comes before its tests (tasks 2 and 3 before 4),
   - Requirements: R5.5, R13.1. Properties: none.
   - Done when `npm run verify` passes.
   - Result (2026-11-10): `structure.md` lists `render.yaml`, `playwright.live.config.ts`, `src/hosting/` (test-only), `e2e/headers-local.spec.ts` and `e2e/live.spec.ts`, and the boundary that `src/hosting/` is never imported by shipped code. `tech.md` names the host and URL, adds `npm run smoke`, and has a new Hosting section: the Blueprint is the one place for headers, the Render build never runs `verify` or the end-to-end tests, Render sets HSTS, the CSP allows only `'self'` and `'none'`, and agents never touch Render resources.
-- [ ] 14. Dated checks and wrap-up
+- [x] 14. Dated checks and wrap-up
   - Write the three dated smoke checks (R12.2) into `KIRO_USAGE.md` as a short list: after the first deploy (done in task 10), before submission on Dec 3, 2026, and on or after Jan 29, 2027. Run the Dec 3 check when the date comes and record the result; the Jan 29 check is run then and recorded in the same way.
   - Tick the tasks, add the final log entry (surface, what was asked, what was produced, what was changed by hand, how the surface differed), and note anything Render did differently from the design.
   - Files: `KIRO_USAGE.md`, this file.
   - Requirements: R11.4, R12.2, R12.3. Properties: none.
   - Done when tasks 1 to 13 are ticked, the Dec 3 check is recorded, and the Jan 29 check is listed with its date. The Jan 29 line stays open until that date.
-  - Status (2026-11-10): **open**, on purpose. The three dated checks are written in `KIRO_USAGE.md`: after the first deploy (done: 12 of 12 on 2026-11-10, again after the HSTS redeploy), before the submission on Dec 3, 2026 (not yet due), and on or after Jan 29, 2027 (not yet due). The task is ticked when the Dec 3 result is recorded; the Jan 29 line stays open until that date. Everything else in the wrap-up (the log entry, the notes on what Render did differently from the design) is done.
+  - Status (2026-12-02): **done**. The first-deploy check (12 of 12 on 2026-11-10, again after the HSTS redeploy) and the pre-submission check (12 of 12 on 2026-12-02, run a day early, after the last code deploy, commit 257fc9e) are recorded in `KIRO_USAGE.md`. The check on or after Jan 29, 2027 is listed there and stays open until that date, as "Done when" allows. Everything else in the wrap-up (the log entry, the notes on what Render did differently from the design) is done.
 ## Coverage
 
 | Requirement | Tasks |

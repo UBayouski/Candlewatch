@@ -310,11 +310,11 @@ A running log of how Kiro was used to build Candlewatch, for the hackathon write
 - **Task 13, steering.** `structure.md`: `render.yaml`, `playwright.live.config.ts`, `src/hosting/` (test-only), `e2e/headers-local.spec.ts`, `e2e/live.spec.ts` and the boundary that nothing shipped imports `src/hosting/`. `tech.md`: the host and URL, `npm run smoke`, and a Hosting section (the Blueprint is the one place for headers; the Render build never runs `verify` or the end-to-end tests; Render sets HSTS; the CSP allows only `'self'` and `'none'`; agents never touch Render resources).
 - **Task 14, left open on purpose.** The dated smoke checks (R12.2):
   - after the first deploy: done on 2026-11-10 (12 of 12 on the live site after the HSTS redeploy; before it, 10 of 11 with B1 failing only on HSTS, which led to P10);
-  - before the submission: **due on or before 2026-12-03, not yet run**;
+  - before the submission: done on 2026-12-02 (12 of 12 on the live site; run a day early, after the last code deploy, commit 257fc9e);
   - on or after 2027-01-29: **not yet due**.
   Task 14 is ticked when the Dec 3 result is recorded; the Jan 29 line stays open until that date.
 - **What Render did differently from the design.** (1) It sets `Strict-Transport-Security` itself, stronger than ours (P10); the dashboard kept the old rule until the owner deleted it. (2) `pullRequestPreviewsEnabled` is documented as deprecated (omitting it already disables previews); it was kept. (3) It picked Node.js 22.23.4 for `"22"`, the same patch version as the dry run. (4) Render also installs dependencies itself before the build command; the log excerpt does not show whether that doubled the install. Nothing else differed: headers, cache values, 404s, the http to https redirect and the single-origin page all matched.
-- **Still unverified or open:** what a header path with no `*` matches (treated as exact; B1 passed on `/` and `/index.html`, which supports it); how Render merges two rules for one header (the Blueprint avoids it); free-tier bandwidth and build-minute amounts; the total build time on Render. The Dec 3 and Jan 29 smoke runs.
+- **Still unverified or open:** what a header path with no `*` matches (treated as exact; B1 passed on `/` and `/index.html`, which supports it); how Render merges two rules for one header (the Blueprint avoids it); free-tier bandwidth and build-minute amounts; the total build time on Render. The Jan 29 smoke run.
 - **Checks run.** `npm run check` passes; `npm test` passes (30 files, 508 tests). No commit, no push, no deploy.
 - **How the CLI differed from Web.** This session could read Render's documentation and run the smoke test against the live URL; the Web session could do neither. The owner's steps (create the service, delete the old rule) and the deploy log came from the owner.
 - **What was changed by hand:** Nothing in this session. The owner deleted the old HSTS rule in the dashboard.
@@ -1702,3 +1702,13 @@ element.
 - **What stopped and who decided:** after the fix every graveyard capture still showed a hard straight edge at the hills' flat base (y 230), level with the "Graveyard" heading, so the agent stopped before the records and asked which line was meant. The owner confirmed the line was the one at y 284; the hill-base edge is intended and was left as it is, by the owner's decision. The requirement was numbered R2.21, not R3.10 as first written in code comments, because R3.10 already exists (the lighthouse's silhouette); the comments were corrected. The records were written just after midnight, on 2026-11-30.
 - **Rules:** files edited with the editor's tools; no git command run.
 - **What was changed by hand:** Nothing.
+
+## 2026-12-02 - hosting task 14, pre-submission smoke check
+
+- **Surface:** Kiro CLI.
+- **What was asked:** run `npm run smoke` against the live site (default BASE_URL) and, if all tests pass, record it: the "before the submission" line in the 2026-11-10 hosting entry, this entry, the tick and status line of task 14 in the hosting `tasks.md`, and the `hosting` count in the README's "Specs" bullet. The check was planned for Dec 3 and run on Dec 2, after the last code deploy (commit 257fc9e, Nov 30), because no code change is planned before the Dec 4 deadline. Stop and change nothing if anything failed.
+- **What Kiro produced:** the smoke run: 12 of 12 passed in 8.6 s (A1 to A5 page, B1 to B4 headers including one Strict-Transport-Security, C1 to C3 404s and the http redirect). Then the four record edits above and this entry.
+- **Records changed:** `KIRO_USAGE.md` (the pre-submission line is done with this date; "Still unverified or open" keeps only the Jan 29 run), `.kiro/specs/hosting/tasks.md` (task 14 ticked, status line dated 2026-12-02), `README.md` (`hosting` 14 of 14, 569 of 569 in all, the task 14 sentence). No source, test or config file, requirements or design changed.
+- **Rules:** files edited with the editor's tools; no commit, push or deploy.
+- **What was changed by hand:** Nothing.
+- **Notable:** the Jan 29, 2027 check stays listed and open until that date, as task 14's "Done when" allows.
